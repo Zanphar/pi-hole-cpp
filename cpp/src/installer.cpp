@@ -637,11 +637,20 @@ InstallationState inspect_installation() {
     bool service_up = false;
 
     // The files every installation carries. Their absence is what turns a
-    // repair into more than an upgrade.
-    if (!fsx::is_file(paths::zanhole_binary()))
-        problems.push_back("missing " + paths::zanhole_binary());
+    // repair into more than an upgrade. On Windows these binaries are also the
+    // targets of the Desktop and Start Menu shortcuts, so a missing one is a
+    // blank icon in the user's face as well as a service that cannot start:
+    // without the panel here, `install --check` reported a healthy installation
+    // whose shortcut pointed at nothing.
     const std::string ftl = paths::ftl_binary();
-    if (!fsx::is_file(ftl) && !has_command(ftl)) problems.push_back("missing " + ftl);
+    std::vector<std::string> required = {paths::zanhole_binary(), ftl};
+    if (windows) required.push_back(paths::bin_dir() + "\\zanhole-gui.exe");
+    for (const std::string& binary : required) {
+        if (fsx::is_file(binary)) continue;
+        // FTL may be installed system-wide on a directory already on PATH.
+        if (binary == ftl && has_command(ftl)) continue;
+        problems.push_back("missing " + binary);
+    }
 
     const std::string toml = config_dir() + (windows ? "\\zanhole.toml" : "/zanhole.toml");
     if (!fsx::is_file(toml)) problems.push_back("missing configuration file " + toml);
@@ -653,16 +662,6 @@ InstallationState inspect_installation() {
 
     if (windows) {
         const WindowsServiceInfo info = windows_service_info(service);
-        // The Desktop and Start Menu shortcuts point at these three files, so a
-        // missing one is a blank icon in the user's face and a service that
-        // cannot start -- a fault, not a note. Without this, `install --check`
-        // reported a healthy installation whose panel shortcut pointed at
-        // nothing.
-        for (const char* binary : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe"}) {
-            const std::string path = paths::bin_dir() + "\\" + binary;
-            if (!fsx::is_file(path)) problems.push_back("binary " + path + " is missing");
-        }
-
         const std::string name = "Windows service " + service;
         if (!info.exists) {
             problems.push_back(name + " is not installed");
