@@ -193,6 +193,19 @@ int run_engine(FtlState& state, const std::function<void()>& ready = {}) {
     std::cout << "zanhole-FTL " << ZANHOLE_FTL_VERSION << " starting (pid " << process_id()
               << ", " << paths::config_dir() << ")\n";
 
+    // The Desktop and Start Menu shortcuts point into the bin directory. A
+    // binary that went missing there is a blank icon the user sees and nothing
+    // else reports, so say it once per start, in the log that outlives the
+    // console.
+    if (platform::is_windows()) {
+        for (const char* binary : {"zanhole.exe", "zanhole-gui.exe"}) {
+            const std::string path = paths::bin_dir() + "\\" + binary;
+            if (!fsx::is_file(path))
+                std::cerr << "zanhole-FTL: warning: " << path
+                          << " is missing; the Zan-hole shortcuts point at nothing\n";
+        }
+    }
+
     FtlConfig config = load_ftl_config();
     fsx::mkdir_p(paths::data_dir(), 0755);
     if (cfg::file_get("dns.dnssec") == "true")

@@ -653,6 +653,16 @@ InstallationState inspect_installation() {
 
     if (windows) {
         const WindowsServiceInfo info = windows_service_info(service);
+        // The Desktop and Start Menu shortcuts point at these three files, so a
+        // missing one is a blank icon in the user's face and a service that
+        // cannot start -- a fault, not a note. Without this, `install --check`
+        // reported a healthy installation whose panel shortcut pointed at
+        // nothing.
+        for (const char* binary : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe"}) {
+            const std::string path = paths::bin_dir() + "\\" + binary;
+            if (!fsx::is_file(path)) problems.push_back("binary " + path + " is missing");
+        }
+
         const std::string name = "Windows service " + service;
         if (!info.exists) {
             problems.push_back(name + " is not installed");
@@ -2376,14 +2386,21 @@ int installer_run(const std::vector<std::string>& args) {
     if (!install_scripts()) return 1;
 #if defined(_WIN32)
     if (paths::test_root().empty()) {
+        // A shortcut is only created against a binary that exists, so this
+        // failing means the icons on the Desktop do not work. Say so where it is
+        // read, instead of leaving a broken icon behind an info line.
         if (create_start_menu_shortcut())
             std::cout << "  " << col::tick() << " Added Zan-hole Control Panel to the Start Menu\n";
         else
-            std::cout << "  " << col::info() << " Could not create the Start Menu shortcut\n";
+            std::cout << "  " << col::over() << " " << col::red()
+                      << "The Start Menu shortcut was not created (is zanhole-gui.exe installed?)"
+                      << col::nc() << "\n";
         if (create_desktop_shortcuts())
             std::cout << "  " << col::tick() << " Added Zan-hole shortcuts to the Desktop\n";
         else
-            std::cout << "  " << col::info() << " Could not create the Desktop shortcuts\n";
+            std::cout << "  " << col::over() << " " << col::red()
+                      << "The Desktop shortcuts were not created (they would point at nothing)"
+                      << col::nc() << "\n";
     }
 #endif
 #if defined(_WIN32)
