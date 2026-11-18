@@ -171,6 +171,7 @@ add_executable(zanhole
   src/cmd_services.cpp
   src/cmd_update.cpp
   src/cmd_checkout.cpp
+  src/cmd_doctor.cpp
   src/cmd_debug.cpp
   src/installer.cpp
   src/uninstall.cpp
@@ -332,6 +333,15 @@ if(WIN32)
             -CliExe $<TARGET_FILE:zanhole>
             -FtlExe $<TARGET_FILE:zanhole-FTL>)
   set_tests_properties(install_check PROPERTIES TIMEOUT 120)
+
+  # `zanhole doctor` gathers the verdict and the logs in one pass. It only
+  # reads, so it runs against a temporary root without elevation.
+  add_test(NAME doctor
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_doctor.ps1
+            -CliExe $<TARGET_FILE:zanhole>
+            -FtlExe $<TARGET_FILE:zanhole-FTL>)
+  set_tests_properties(doctor PROPERTIES TIMEOUT 180)
 
   # `repair` restores a binary gone from the bin directory from the package
   # beside the executable -- the state the Desktop shortcuts and the service

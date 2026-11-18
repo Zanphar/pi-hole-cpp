@@ -45,6 +45,8 @@ int main(int argc, char** argv) {
     if (command == "status") return zanhole::cmd_status(rest);
     if (command == "dns") return zanhole::cmd_dns(rest);
     if (command == "tricorder") return zanhole::cmd_tricorder();
+    // Read-only: the report is useful to a user who cannot install anything.
+    if (command == "doctor") return zanhole::cmd_doctor();
     if (matches(command, {"allow", "allowlist", "deny", "denylist", "--wild", "wildcard",
                           "--regex", "regex", "--allow-regex", "allow-regex", "--allow-wild",
                           "allow-wild"}))

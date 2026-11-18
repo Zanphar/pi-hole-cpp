@@ -29,6 +29,10 @@ int cmd_uninstall(const std::vector<std::string>& args);
 int cmd_setpassword(const std::vector<std::string>& args);
 int cmd_tail(const std::vector<std::string>& args);
 int cmd_tricorder();
+// Everything a broken installation can be diagnosed from in one read-only pass:
+// the `install --check` verdict, each shortcut's target, the service events of
+// this boot, Defender's recent detections and the tail of FTL.log.
+int cmd_doctor();
 int cmd_reload(bool lists);
 int cmd_truncate(const std::string& path);
 int cmd_prestart();
