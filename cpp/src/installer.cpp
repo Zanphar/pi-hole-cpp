@@ -2385,21 +2385,14 @@ int installer_run(const std::vector<std::string>& args) {
     if (!install_scripts()) return 1;
 #if defined(_WIN32)
     if (paths::test_root().empty()) {
-        // A shortcut is only created against a binary that exists, so this
-        // failing means the icons on the Desktop do not work. Say so where it is
-        // read, instead of leaving a broken icon behind an info line.
         if (create_start_menu_shortcut())
             std::cout << "  " << col::tick() << " Added Zan-hole Control Panel to the Start Menu\n";
         else
-            std::cout << "  " << col::over() << " " << col::red()
-                      << "The Start Menu shortcut was not created (is zanhole-gui.exe installed?)"
-                      << col::nc() << "\n";
+            std::cout << "  " << col::info() << " Could not create the Start Menu shortcut\n";
         if (create_desktop_shortcuts())
             std::cout << "  " << col::tick() << " Added Zan-hole shortcuts to the Desktop\n";
         else
-            std::cout << "  " << col::over() << " " << col::red()
-                      << "The Desktop shortcuts were not created (they would point at nothing)"
-                      << col::nc() << "\n";
+            std::cout << "  " << col::info() << " Could not create the Desktop shortcuts\n";
     }
 #endif
 #if defined(_WIN32)
