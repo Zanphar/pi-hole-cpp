@@ -114,6 +114,20 @@ try {
         }
     }
     Check ($first.Text -match 'Restored zanhole-gui\.exe') 'the repair says what it restored'
+
+    # The terms, the readme and the changelog belong beside the installed files,
+    # not only in the tree the installer was built in.
+    $installDir = $env:ZANHOLE_INSTALL_DIR
+    foreach ($document in @('README.md', 'CHANGES.md', 'LICENSE')) {
+        Check (Test-Path -LiteralPath (Join-Path $installDir $document)) `
+            "the install directory carries $document"
+    }
+    foreach ($document in @('README.md', 'LICENSE')) {
+        $path = Join-Path $installDir $document
+        if (Test-Path -LiteralPath $path) {
+            Check ((Get-Item -LiteralPath $path).Length -gt 0) "$document is copied with its content"
+        }
+    }
     # The service does not exist in this root, and a local repair does not
     # install one: it must say so rather than report a healthy machine.
     Check ($first.Code -eq 2) "a problem the repair cannot fix exits 2 (got $($first.Code))"

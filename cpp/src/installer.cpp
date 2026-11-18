@@ -1771,6 +1771,105 @@ std::string default_zanhole_toml() {
 
 }  // namespace
 
+namespace {
+
+// Where a documentation file can come from: the tree this executable was built
+// in or unpacked from (a build tree and a package both keep the executable one
+// or two levels below the documents), then the installed checkout.
+//
+// A checkout only counts when it carries cpp/, the tree this product is built
+// from: the older bash-era checkout installed on existing machines has a
+// README of its own and no changelog, and copying that over the current one
+// would put stale terms in the install directory.
+std::vector<std::string> document_source_dirs() {
+    const std::string sep = platform::is_windows() ? "\\" : "/";
+    const std::filesystem::path executable_dir =
+        std::filesystem::path(self_executable()).parent_path();
+    std::vector<std::string> dirs = {
+        executable_dir.string(),
+        (executable_dir / "..").lexically_normal().string(),
+        (executable_dir / ".." / "..").lexically_normal().string(),
+    };
+    if (fsx::is_dir(paths::repo_dir() + sep + "cpp")) {
+        dirs.push_back(paths::repo_dir());
+        dirs.push_back(paths::repo_dir() + sep + "cpp");
+    }
+    return dirs;
+}
+
+}  // namespace
+
+bool install_documents() {
+    std::string str = "Copying the documentation";
+    print_info(str + "...");
+    if (!fsx::mkdir_p(install_dir(), 0755)) {
+        print_fail(str);
+        return false;
+    }
+
+    const std::string sep = platform::is_windows() ? "\\" : "/";
+    // The terms and the release notes have to be readable on the machine that
+    // runs the product, not only in the checkout it was built from. The licence
+    // ships as LICENSE; a tree that has a LICENSE.md is preferred, and the file
+    // keeps the name it has at the source.
+    const std::vector<std::pair<std::string, std::vector<std::string>>> documents = {
+        {"LICENSE", {"LICENSE.md", "LICENSE"}},
+        {"README", {"README.md"}},
+        {"CHANGES", {"CHANGES.md"}},
+    };
+    const std::vector<std::string> dirs = document_source_dirs();
+
+    bool complete = true;
+    for (const auto& document : documents) {
+        std::string source;
+        for (const std::string& name : document.second) {
+            for (const std::string& dir : dirs) {
+                const std::string candidate = dir + sep + name;
+                if (fsx::is_file(candidate)) {
+                    source = candidate;
+                    break;
+                }
+            }
+            if (!source.empty()) break;
+        }
+        if (source.empty()) {
+            // No source to copy from is not the same as absent: a machine
+            // installed from a package keeps the copy it already has, and the
+            // next install refreshes it.
+            std::string installed;
+            for (const std::string& name : document.second) {
+                if (fsx::is_file(install_dir() + sep + name)) {
+                    installed = name;
+                    break;
+                }
+            }
+            if (!installed.empty())
+                std::cout << "  " << col::tick() << " " << installed
+                          << " is already installed\n";
+            else {
+                std::cout << "  " << col::info() << " " << document.first
+                          << " is not part of this package\n";
+                complete = false;
+            }
+            continue;
+        }
+        const std::string name = std::filesystem::path(source).filename().string();
+        const std::string target = install_dir() + sep + name;
+        if (paths_equivalent(source, target) || copy_with_mode(source, target, 0644))
+            std::cout << "  " << col::tick() << " " << name << "\n";
+        else {
+            std::cout << "  " << col::cross() << " Could not copy " << name << "\n";
+            complete = false;
+        }
+    }
+
+    if (complete)
+        print_done(str);
+    else
+        print_fail(str);
+    return complete;
+}
+
 bool install_configs() {
     std::cout << "\n  " << col::info() << " Installing configs...\n";
 
@@ -2383,6 +2482,9 @@ int installer_run(const std::vector<std::string>& args) {
     }
 
     if (!install_scripts()) return 1;
+    // The terms, the readme and the release notes belong on the machine, not
+    // only in the tree the installer was built in.
+    install_documents();
 #if defined(_WIN32)
     if (paths::test_root().empty()) {
         if (create_start_menu_shortcut())
@@ -2644,6 +2746,10 @@ int repair_run(const std::vector<std::string>& args) {
             complete = false;
         }
     }
+
+    // The documentation is part of the installation too, so a repair puts it
+    // back beside the binaries.
+    install_documents();
 
     // The verdict comes from the same probe `install --check` uses, so a repair
     // cannot claim more than it fixed.
