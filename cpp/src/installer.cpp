@@ -2573,4 +2573,95 @@ int installer_run(const std::vector<std::string>& args) {
     return complete ? 0 : 1;
 }
 
+int repair_run(const std::vector<std::string>& args) {
+    (void)args;
+#if !defined(_WIN32)
+    // The POSIX binaries come from the package manager and there are no
+    // shortcuts, so the full in-place repair is still what a repair means.
+    return installer_run({"--repair"});
+#else
+    const InstallationState before = inspect_installation();
+    if (!before.installed) {
+        std::cout << "\n  " << col::info() << " Zan-hole is not installed on this computer; run "
+                  << "'zanhole install' instead\n";
+        return 1;
+    }
+
+    bool complete = true;
+    bool restored = false;
+    const std::string package = std::filesystem::path(self_executable()).parent_path().string();
+
+    std::cout << "\n  Restoring the installed binaries\n";
+    for (const char* name : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe"}) {
+        const std::string target = paths::bin_dir() + "\\" + name;
+        if (fsx::is_file(target)) {
+            std::cout << "  " << col::tick() << " " << name << " is in place\n";
+            continue;
+        }
+        // A missing binary is restored from the package this executable was
+        // started from, never downloaded: the repair has to work on the machine
+        // that has no DNS, and a build tree or an unpacked setup carries it.
+        std::string source;
+        for (const std::string& candidate :
+             {package + "\\" + name, paths::install_dir() + "\\" + name}) {
+            if (fsx::is_file(candidate) && !paths_equivalent(candidate, target)) {
+                source = candidate;
+                break;
+            }
+        }
+        if (source.empty()) {
+            std::cout << "  " << col::cross() << " " << name << " is missing and no copy is "
+                      << "beside " << self_executable() << "\n";
+            complete = false;
+            continue;
+        }
+        const image::SwapResult swap = image::replace_image(source, target);
+        if (swap.installed) {
+            std::cout << "  " << col::tick() << " Restored " << name << " from " << source << "\n";
+            restored = true;
+        } else {
+            std::cout << "  " << col::cross() << " Could not restore " << name << ": "
+                      << swap.error << "\n";
+            complete = false;
+        }
+    }
+
+    // The shortcuts are drawn from those binaries, so they are rewritten after
+    // them and only against a file that is there.
+    if (paths::test_root().empty()) {
+        std::cout << "\n  Rewriting the shortcuts\n";
+        if (create_start_menu_shortcut())
+            std::cout << "  " << col::tick() << " Start Menu: Zan-hole Control Panel\n";
+        else {
+            std::cout << "  " << col::cross() << " Could not write the Start Menu shortcut\n";
+            complete = false;
+        }
+        if (create_desktop_shortcuts())
+            std::cout << "  " << col::tick()
+                      << " Desktop: Control Panel, Command Prompt, Admin Console\n";
+        else {
+            std::cout << "  " << col::cross() << " Could not write the Desktop shortcuts\n";
+            complete = false;
+        }
+    }
+
+    // The verdict comes from the same probe `install --check` uses, so a repair
+    // cannot claim more than it fixed.
+    const InstallationState after = inspect_installation();
+    if (after.problems.empty()) {
+        std::cout << "\n  " << col::tick() << " " << col::green() << "Zan-hole is healthy"
+                  << col::nc();
+        if (restored) std::cout << " (repaired)";
+        std::cout << "\n";
+        return complete ? 0 : 1;
+    }
+    std::cout << "\n  Problems that remain:\n";
+    for (const std::string& problem : after.problems)
+        std::cout << "      " << col::cross() << " " << problem << "\n";
+    std::cout << "  " << col::info()
+              << " These need the full in-place repair: zanhole install --repair\n";
+    return 2;
+#endif
+}
+
 }  // namespace zanhole

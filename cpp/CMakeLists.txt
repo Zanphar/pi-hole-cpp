@@ -331,6 +331,19 @@ if(WIN32)
             -FtlExe $<TARGET_FILE:zanhole-FTL>)
   set_tests_properties(install_check PROPERTIES TIMEOUT 120)
 
+  # `repair` restores a binary gone from the bin directory from the package
+  # beside the executable -- the state the Desktop shortcuts and the service
+  # depend on. It writes into the bin directory, so it exits 77 unless elevated.
+  add_test(NAME repair
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_repair.ps1
+            -CliExe $<TARGET_FILE:zanhole>
+            -FtlExe $<TARGET_FILE:zanhole-FTL>)
+  set_tests_properties(repair PROPERTIES
+    SKIP_RETURN_CODE 77
+    TIMEOUT 300
+    RESOURCE_LOCK machine-state)
+
   # `install --check` must not report the SYSTEM scheduled tasks as missing when
   # it runs without administrator rights, and must still find them when elevated.
   # It creates real tasks under a private suffix and runs the check a second
