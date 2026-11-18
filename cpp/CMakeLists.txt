@@ -119,6 +119,9 @@ find_package(Threads REQUIRED)
 add_library(zanhole_core STATIC
   src/blocklist.cpp
   src/core.cpp
+  # SHA-256 lives in the shared library, not the FTL one: the installer records
+  # the digest of every file it puts in the bin directory.
+  src/hash.cpp
   src/json.cpp
   src/net.cpp
   src/net_tools.cpp
@@ -215,7 +218,6 @@ add_library(zanhole_ftl_core STATIC
   src/ftl_dhcp.cpp
   src/ftl_dhcpv6.cpp
   src/ftl_history.cpp
-  src/hash.cpp
   src/query_store.cpp
   src/ftl_ntp.cpp
   src/totp.cpp

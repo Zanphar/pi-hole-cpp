@@ -128,16 +128,84 @@ try {
             Check ((Get-Item -LiteralPath $path).Length -gt 0) "$document is copied with its content"
         }
     }
-    # The service does not exist in this root, and a local repair does not
-    # install one: it must say so rather than report a healthy machine.
-    Check ($first.Code -eq 2) "a problem the repair cannot fix exits 2 (got $($first.Code))"
-    Check ($first.Text -match 'Problems that remain') 'the repair lists what is still wrong'
-    Check ($first.Text -match 'install --repair') 'the repair points at the full repair'
+
+    # The last-known-good record of the bin directory. A file at the right path
+    # is not a working file, so the check compares against this: every installed
+    # binary with the size and SHA-256 it had when it was put there.
+    function Read-BinRecord([string]$path) {
+        $map = @{}
+        if (-not (Test-Path -LiteralPath $path)) { return $map }
+        foreach ($line in Get-Content -LiteralPath $path) {
+            if (-not $line.Trim() -or $line.TrimStart().StartsWith('#')) { continue }
+            if ($line -match '^(\d+) ([0-9a-f]{64}) (.+)$') {
+                $map[$matches[3].Trim()] = @{ Size = [int64]$matches[1]; Hash = $matches[2] }
+            }
+        }
+        return $map
+    }
+
+    $record = Join-Path $installDir 'bin.manifest'
+    Check (Test-Path -LiteralPath $record) 'the repair recorded the installed files'
+    $recorded = Read-BinRecord $record
+    foreach ($name in @('zanhole.exe', 'zanhole-FTL.exe', 'zanhole-gui.exe')) {
+        $entry = $recorded[$name]
+        Check ($null -ne $entry) "the record lists $name"
+        if ($null -ne $entry) {
+            $file = Join-Path $binDir $name
+            Check ((Get-Item -LiteralPath $file).Length -eq $entry.Size) `
+                "the record has the size of $name"
+            Check ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -eq $entry.Hash) `
+                "the record has the SHA-256 of $name"
+        }
+    }
+
+    Write-Stage 'install --check names a binary that is present but damaged'
+    $gui = Join-Path $binDir 'zanhole-gui.exe'
+    $shippedGui = Join-Path (Split-Path -Parent $CliExe) 'zanhole-gui.exe'
+    $goodLength = (Get-Item -LiteralPath $gui).Length
+    # A copy cut short by a stopped install: the path is there, the image is not.
+    [System.IO.File]::WriteAllBytes($gui, [byte[]]::new(64))
+    $truncated = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check ($truncated.Code -eq 2) "a truncated binary needs repair (exit $($truncated.Code))"
+    Check ($truncated.Text -match 'zanhole-gui\.exe is 64 bytes') 'the check names the truncated size'
+    Check ($truncated.Text -match 'truncated') 'the check says the file is truncated'
+
+    # Same length, other bytes: a binary of another build, which a size alone
+    # cannot tell from the installed one.
+    [System.IO.File]::WriteAllBytes($gui, [byte[]]::new($goodLength))
+    $replaced = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check ($replaced.Code -eq 2) "a replaced binary needs repair (exit $($replaced.Code))"
+    Check ($replaced.Text -match 'zanhole-gui\.exe no longer matches the installed copy') `
+        'the check names a file whose contents changed'
+
+    Write-Stage 'repair puts a damaged binary back from the package'
+    $repaired = Invoke-Streamed -Exe $CliExe -Arguments @('repair')
+    Check ($repaired.Text -match 'Restored zanhole-gui\.exe') 'the repair restores the damaged binary'
+    if (Test-Path -LiteralPath $shippedGui) {
+        Check ((Get-FileHash -LiteralPath $gui -Algorithm SHA256).Hash -eq
+               (Get-FileHash -LiteralPath $shippedGui -Algorithm SHA256).Hash) `
+            'the restored panel is byte for byte the packaged copy'
+    }
+    $afterRepair = Read-BinRecord $record
+    $guiEntry = $afterRepair['zanhole-gui.exe']
+    Check ($null -ne $guiEntry) 'the record lists the panel after the repair'
+    if ($null -ne $guiEntry) {
+        Check ((Get-FileHash -LiteralPath $gui -Algorithm SHA256).Hash.ToLower() -eq $guiEntry.Hash) `
+            'the record was rewritten with the restored panel'
+    }
+
+    Write-Stage 'install --check wants a record when there is none'
+    Remove-Item -LiteralPath $record -Force
+    $unrecorded = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check ($unrecorded.Code -eq 2) "an unrecorded installation needs repair (exit $($unrecorded.Code))"
+    Check ($unrecorded.Text -match 'last-known-good record') 'the check names the missing record'
 
     Write-Stage 'repair again, with nothing missing'
     $second = Invoke-Streamed -Exe $CliExe -Arguments @('repair')
     Check (-not ($second.Text -match 'Restored ')) 'nothing is copied twice'
     Check ($second.Text -match 'zanhole-gui\.exe is in place') 'the repair reports the binary in place'
+    Check ($second.Text -match 'Recorded the installed files') 'the repair records the files it verified'
+    Check (Test-Path -LiteralPath $record) 'the record exists again after the repair'
     Check ($second.Code -eq 2) "an unfixed problem still exits 2 (got $($second.Code))"
 }
 finally {

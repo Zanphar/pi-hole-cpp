@@ -13,6 +13,7 @@
 #include "zanhole/dns_config.hpp"
 #include "zanhole/dns_monitor.hpp"
 #include "zanhole/gravity.hpp"
+#include "zanhole/hash.hpp"
 #include "zanhole/image_swap.hpp"
 #include "zanhole/json.hpp"
 #include "zanhole/net.hpp"
@@ -626,6 +627,160 @@ std::string blocking_problem() {
     return problem;
 }
 
+// The last-known-good record of the bin directory: what the installer put there
+// and how large and which bytes each file was when it did. A file at the right
+// path is not a working file -- a copy cut short by a stopped install, a file
+// emptied by a full disk, or a binary of another version placed over the
+// installed one all sit where a good one used to be -- so the check compares
+// size and content against this record instead of looking for the file alone.
+constexpr const char* kBinRecordName = "bin.manifest";
+
+std::string bin_record_path() {
+    return install_dir() + (platform::is_windows() ? "\\" : "/") + kBinRecordName;
+}
+
+struct BinRecord {
+    std::string name;
+    unsigned long long size = 0;
+    std::string sha256;
+};
+
+// A swap leaves the displaced image under a `.old` name and stages the new one
+// as `.new`. Both belong to a change in flight rather than to the installation,
+// and a record that listed one would name a fault as soon as that change ended.
+bool is_swap_leftover(const std::string& name) {
+    const std::string lowered = lower(name);
+    if (ends_with(lowered, ".new")) return true;
+    const std::size_t dot = lowered.rfind(".old");
+    if (dot == std::string::npos) return false;
+    const std::string suffix = lowered.substr(dot + 4);
+    return suffix.empty() ||
+           std::all_of(suffix.begin(), suffix.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+// `#` comments and blank lines are allowed; a record is `<size> <sha256>
+// <name>`, the name last because only it may contain spaces.
+std::optional<std::vector<BinRecord>> read_bin_record(std::string* error) {
+    const std::string path = bin_record_path();
+    const auto text = fsx::read_file(path);
+    if (!text) {
+        if (error) *error = "missing the last-known-good record of the installed files " + path;
+        return std::nullopt;
+    }
+    std::vector<BinRecord> records;
+    for (const std::string& raw : split(*text, '\n')) {
+        const std::string line = trim(raw);
+        if (line.empty() || line[0] == '#') continue;
+        const std::size_t size_end = line.find(' ');
+        const std::size_t digest_end =
+            size_end == std::string::npos ? std::string::npos : line.find(' ', size_end + 1);
+        unsigned long long size = 0;
+        const std::string digest =
+            digest_end == std::string::npos
+                ? std::string()
+                : line.substr(size_end + 1, digest_end - size_end - 1);
+        const std::string name =
+            digest_end == std::string::npos ? std::string() : trim(line.substr(digest_end + 1));
+        const bool well_formed =
+            digest_end != std::string::npos && !name.empty() &&
+            name.find('\\') == std::string::npos && name.find('/') == std::string::npos &&
+            digest.size() == 64 &&
+            std::all_of(digest.begin(), digest.end(), [](char c) {
+                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+            }) &&
+            parse_ull(size_end == std::string::npos ? "" : line.substr(0, size_end), size);
+        if (!well_formed) {
+            // A record that cannot be read is not a record: passing it over
+            // would let a damaged manifest stand for a healthy bin directory.
+            if (error)
+                *error = "the last-known-good record of the installed files " + path +
+                         " has a line it cannot read: " + line;
+            return std::nullopt;
+        }
+        records.push_back({name, size, digest});
+    }
+    if (records.empty()) {
+        if (error)
+            *error = "the last-known-good record of the installed files " + path +
+                     " names no file, so nothing in the bin directory can be verified";
+        return std::nullopt;
+    }
+    return records;
+}
+
+// Empty when the file is the one the record describes -- or when nothing is
+// recorded about it and it holds something -- otherwise the fault to report.
+// The path is named in full so the message can be acted on.
+std::string bin_file_problem(const std::string& path, const std::vector<BinRecord>& records) {
+    if (!fsx::is_file(path)) return "missing " + path;
+    const unsigned long long size = static_cast<unsigned long long>(fsx::file_size(path));
+    // An empty file is a fault on its own: it is what an interrupted copy or a
+    // disk that filled up leaves behind, and no record is needed to see it.
+    if (size == 0) return path + " is empty";
+
+    const std::string name = std::filesystem::path(path).filename().string();
+    const BinRecord* record = nullptr;
+    for (const BinRecord& candidate : records)
+        if (iequals(candidate.name, name)) record = &candidate;
+    if (record == nullptr) return {};
+
+    if (size != record->size) {
+        std::string problem = path + " is " + to_str(size) +
+                              " bytes, but the installation recorded " + to_str(record->size) +
+                              " bytes";
+        problem += size < record->size ? " (truncated)" : " (larger than the installed copy)";
+        return problem;
+    }
+    std::string error;
+    const std::string digest = sha256_file_hex(path, &error);
+    if (digest.empty()) return path + " cannot be read, so it cannot be verified";
+    if (digest != record->sha256)
+        return path + " no longer matches the installed copy (SHA-256 " + digest +
+               ", expected " + record->sha256 + ")";
+    return {};
+}
+
+// Every fault the record names, in the bin directory as it is now.
+std::vector<std::string> bin_content_problems(const std::vector<BinRecord>& records) {
+    std::vector<std::string> problems;
+    for (const BinRecord& record : records) {
+        const std::string problem = bin_file_problem(paths::bin_dir() + "\\" + record.name,
+                                                    records);
+        if (!problem.empty()) problems.push_back(problem);
+    }
+    return problems;
+}
+
+// Writes the record of what is in the bin directory now, which is what an
+// install has just put there. A repair calls it only once nothing the previous
+// record names is still wrong: hashing a file that could not be restored would
+// declare the damaged copy good.
+bool record_bin_files() {
+    if (!platform::is_windows()) return false;
+    std::vector<BinRecord> records;
+    for (const auto& entry : fsx::list_dir(paths::bin_dir())) {
+        const std::string name = entry.filename().string();
+        if (!fsx::is_file(entry) || is_swap_leftover(name)) continue;
+        std::string error;
+        const std::string digest = sha256_file_hex(entry, &error);
+        if (digest.empty()) return false;
+        records.push_back(
+            {name, static_cast<unsigned long long>(fsx::file_size(entry)), digest});
+    }
+    // An empty bin directory records nothing: the install reports the missing
+    // binaries itself, and a record of no files would say every bin is good.
+    if (records.empty()) return false;
+    std::sort(records.begin(), records.end(),
+              [](const BinRecord& a, const BinRecord& b) { return a.name < b.name; });
+
+    std::string text = "# The files the installation put in " + paths::bin_dir() + "\n"
+                       "# <size> <sha256> <name>\n";
+    for (const BinRecord& record : records)
+        text += to_str(record.size) + " " + record.sha256 + " " + record.name + "\n";
+    if (!fsx::mkdir_p(install_dir(), 0755)) return false;
+    return fsx::write_file_atomic(bin_record_path(), text, 0644);
+}
+
 }  // namespace
 
 InstallationState inspect_installation() {
@@ -650,6 +805,22 @@ InstallationState inspect_installation() {
         // FTL may be installed system-wide on a directory already on PATH.
         if (binary == ftl && has_command(ftl)) continue;
         problems.push_back("missing " + binary);
+    }
+
+    // A binary that is present is not a binary that works. The record of what
+    // the installation put there is what separates a healthy file from one a
+    // stopped copy truncated, a full disk emptied or another build replaced;
+    // without it `--check` called every file at the right path healthy.
+    if (windows) {
+        std::string record_error;
+        const auto records = read_bin_record(&record_error);
+        if (!records) {
+            problems.push_back(record_error);
+        } else {
+            for (const std::string& problem : bin_content_problems(*records))
+                if (std::find(problems.begin(), problems.end(), problem) == problems.end())
+                    problems.push_back(problem);
+        }
     }
 
     const std::string toml = config_dir() + (windows ? "\\zanhole.toml" : "/zanhole.toml");
@@ -2315,8 +2486,9 @@ int installer_run(const std::vector<std::string>& args) {
                          "--unattended removes it first, so the result is always fresh.\n"
                          "\n"
                          "  --check      Report whether Zan-hole is installed and what\n"
-                         "               is missing; nothing is changed. Exits 0 when the\n"
-                         "               installation is complete, 1 when Zan-hole is not\n"                         "               installed, and 2 when it needs a repair.\n"
+                                                  "               is missing or damaged; nothing is changed. Exits 0\n"
+                         "               when the installation is complete, 1 when Zan-hole is\n"
+                         "               not installed, and 2 when it needs a repair.\n"
                          "  --upgrade    Replace the binaries and templates in place. The\n"
                          "               configuration, the query history and the lists,\n"
                          "               groups and clients in gravity.db are kept; the\n"
@@ -2508,6 +2680,15 @@ int installer_run(const std::vector<std::string>& args) {
         std::cout << "  " << col::info() << " Could not add " << paths::bin_dir()
                   << " to the system PATH; add it by hand to run 'zanhole' from any shell\n";
     }
+    // Record what was just installed, while the run still knows the files in the
+    // bin directory are the package's: `install --check` and `repair` compare
+    // against this from here on.
+    if (record_bin_files())
+        std::cout << "  " << col::tick() << " Recorded the installed files in "
+                  << bin_record_path() << "\n";
+    else
+        std::cout << "  " << col::info() << " Could not record the installed files in "
+                  << bin_record_path() << "\n";
 #endif
     // Steps whose failure leaves part of the installation missing report here
     // instead of being forgotten: the run continues, because the rest is still
@@ -2694,15 +2875,22 @@ int repair_run(const std::vector<std::string>& args) {
     const std::string package = std::filesystem::path(self_executable()).parent_path().string();
 
     std::cout << "\n  Restoring the installed binaries\n";
+    // The record of what the install put here, so a binary that is present but
+    // truncated, emptied or of another version is a fault like a missing one.
+    std::string record_error;
+    const auto recorded = read_bin_record(&record_error);
+    const std::vector<BinRecord> known = recorded ? *recorded : std::vector<BinRecord>{};
+
     for (const char* name : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe"}) {
         const std::string target = paths::bin_dir() + "\\" + name;
-        if (fsx::is_file(target)) {
+        const std::string fault = bin_file_problem(target, known);
+        if (fault.empty()) {
             std::cout << "  " << col::tick() << " " << name << " is in place\n";
             continue;
         }
-        // A missing binary is restored from the package this executable was
-        // started from, never downloaded: the repair has to work on the machine
-        // that has no DNS, and a build tree or an unpacked setup carries it.
+        // The binary is restored from the package this executable was started
+        // from, never downloaded: the repair has to work on the machine that has
+        // no DNS, and a build tree or an unpacked setup carries it.
         std::string source;
         for (const std::string& candidate :
              {package + "\\" + name, paths::install_dir() + "\\" + name}) {
@@ -2712,11 +2900,12 @@ int repair_run(const std::vector<std::string>& args) {
             }
         }
         if (source.empty()) {
-            std::cout << "  " << col::cross() << " " << name << " is missing and no copy is "
-                      << "beside " << self_executable() << "\n";
+            std::cout << "  " << col::cross() << " " << fault << ", and no copy of " << name
+                      << " is beside " << self_executable() << "\n";
             complete = false;
             continue;
         }
+        std::cout << "  " << col::info() << " " << fault << "\n";
         const image::SwapResult swap = image::replace_image(source, target);
         if (swap.installed) {
             std::cout << "  " << col::tick() << " Restored " << name << " from " << source << "\n";
@@ -2750,6 +2939,24 @@ int repair_run(const std::vector<std::string>& args) {
     // The documentation is part of the installation too, so a repair puts it
     // back beside the binaries.
     install_documents();
+
+    // The record is written last, from the files now in place, and only when it
+    // does not still name a fault: hashing a file this repair could not restore
+    // would declare the damaged copy good.
+    const std::vector<std::string> still_wrong = bin_content_problems(known);
+    if (!still_wrong.empty()) {
+        std::cout << "  " << col::info()
+                  << " The record of the installed files is left unchanged: it still names a "
+                     "fault this repair could not put right\n";
+        complete = false;
+    } else if (record_bin_files()) {
+        std::cout << "  " << col::tick() << " Recorded the installed files in "
+                  << bin_record_path() << "\n";
+    } else {
+        std::cout << "  " << col::cross() << " Could not record the installed files in "
+                  << bin_record_path() << "\n";
+        complete = false;
+    }
 
     // The verdict comes from the same probe `install --check` uses, so a repair
     // cannot claim more than it fixed.
