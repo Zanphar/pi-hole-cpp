@@ -56,6 +56,15 @@ creates three scheduled tasks (`Zan-hole Gravity`, `Zan-hole Update`,
 `Zan-hole Flush`). `curl.exe` ships with Windows 10/11; `sqlite3.exe` is needed
 for gravity and every database command.
 
+An installation carries its documentation beside the files it runs: `LICENSE`,
+`README.md` and `CHANGES.md` in the install directory (`/opt/zanhole`,
+`%ProgramData%\Zan-hole\opt`). They are copied under the name the repository
+uses, so the terms are `LICENSE` and not `LICENSE.md`: a `.md` suffix would make
+the licence read as documentation, and packaging tools and licence scanners look
+for `LICENSE`. A source tree that carries `LICENSE.md` is installed under that
+name rather than renamed, and the check accepts either. A missing one of the
+three is reported like a missing binary and put back by `zanhole repair`.
+
 `zanhole install --check` runs the same probes without changing anything and
 reports what it found: it exits 0 for a complete installation, 1 when Zan-hole
 is not installed and 2 when it is installed but needs repair. `zanhole install

@@ -129,6 +129,13 @@ try {
             Check ((Get-Item -LiteralPath $path).Length -gt 0) "$document is copied with its content"
         }
     }
+    # The licence keeps the repository's name. LICENSE.md would make the terms
+    # read as documentation, and the name is a decision, not an accident of the
+    # tree the installer happened to run from.
+    Check (Test-Path -LiteralPath (Join-Path $installDir 'LICENSE')) `
+        'the licence is installed as LICENSE'
+    Check (-not (Test-Path -LiteralPath (Join-Path $installDir 'LICENSE.md'))) `
+        'the licence is not also installed as LICENSE.md'
 
     Write-Stage 'install --check names a document that is missing'
     # The terms and the changelog are part of the installation, not decoration:

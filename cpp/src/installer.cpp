@@ -852,8 +852,13 @@ InstallationState inspect_installation() {
     // and the others are what a user reads before running it. A repair can put
     // them back from the package the executable came from, so their absence
     // belongs in the same verdict as a missing binary instead of surfacing the
-    // next time someone looks for the licence. The licence keeps the name it
-    // has at its source, so either spelling counts as installed.
+    // next time someone looks for the licence.
+    //
+    // The licence is installed as LICENSE, the name the repository ships and the
+    // one packaging and licence scanners look for; it is deliberately not
+    // LICENSE.md, which would make the terms read as documentation. The lookup
+    // still accepts LICENSE.md, because a tree that carries the terms under that
+    // name is installed without renaming it, and the fault below names LICENSE.
     const std::string document_sep = windows ? "\\" : "/";
     const std::vector<std::pair<std::string, std::vector<std::string>>> documents = {
         {"LICENSE", {"LICENSE.md", "LICENSE"}},
@@ -2051,9 +2056,12 @@ bool install_documents() {
 
     const std::string sep = platform::is_windows() ? "\\" : "/";
     // The terms and the release notes have to be readable on the machine that
-    // runs the product, not only in the checkout it was built from. The licence
-    // ships as LICENSE; a tree that has a LICENSE.md is preferred, and the file
-    // keeps the name it has at the source.
+    // runs the product, not only in the checkout it was built from. Each file is
+    // installed under the name it has at its source, and the repository ships the
+    // licence as LICENSE -- no extension: the terms are a licence, not
+    // documentation, and packaging and licence scanners look for LICENSE. A tree
+    // that carries LICENSE.md is installed as LICENSE.md rather than renamed,
+    // which is why the check accepts either name.
     const std::vector<std::pair<std::string, std::vector<std::string>>> documents = {
         {"LICENSE", {"LICENSE.md", "LICENSE"}},
         {"README", {"README.md"}},
