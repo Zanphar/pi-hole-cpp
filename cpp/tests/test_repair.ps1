@@ -204,6 +204,16 @@ try {
                 "the copy of $name is the installed file"
         }
     }
+    # The documents are kept beside the images, or a machine whose build tree is
+    # gone has nothing to restore a missing term or changelog from, and the check
+    # would report a fault a repair cannot clear.
+    foreach ($document in @('README.md', 'CHANGES.md', 'LICENSE')) {
+        $kept = Join-Path $pkgDir $document
+        Check (Test-Path -LiteralPath $kept) "the repair kept $document in pkg"
+        if (Test-Path -LiteralPath $kept) {
+            Check ((Get-Item -LiteralPath $kept).Length -gt 0) "the kept $document has its content"
+        }
+    }
 
     Write-Stage 'the boot check restores from pkg, with no build tree'
     $gui = Join-Path $binDir 'zanhole-gui.exe'

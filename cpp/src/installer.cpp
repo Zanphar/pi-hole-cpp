@@ -2041,6 +2041,11 @@ std::vector<std::string> document_source_dirs() {
         dirs.push_back(paths::repo_dir());
         dirs.push_back(paths::repo_dir() + sep + "cpp");
     }
+    // The copy the installation keeps beside its package images, so a repair has
+    // something to restore the documents from once the build tree is gone. Last,
+    // so a fresher package beside the executable wins.
+    if (platform::is_windows() && fsx::is_dir(paths::pkg_dir()))
+        dirs.push_back(paths::pkg_dir());
     return dirs;
 }
 
@@ -2105,9 +2110,22 @@ bool install_documents() {
         }
         const std::string name = std::filesystem::path(source).filename().string();
         const std::string target = install_dir() + sep + name;
-        if (paths_equivalent(source, target) || copy_with_mode(source, target, 0644))
+        if (paths_equivalent(source, target) || copy_with_mode(source, target, 0644)) {
             std::cout << "  " << col::tick() << " " << name << "\n";
-        else {
+            // Keep the installation's own copy beside the package images. A
+            // repair on a machine whose build tree is long gone has nothing else
+            // to restore a document from, and `install --check` reports one that
+            // is missing, so the fault has to be one a repair can clear.
+            if (platform::is_windows()) {
+                const std::string kept = paths::pkg_dir() + sep + name;
+                if (!fsx::mkdir_p(paths::pkg_dir(), 0755) ||
+                    !(paths_equivalent(target, kept) || copy_with_mode(target, kept, 0644))) {
+                    std::cout << "  " << col::info() << " Could not keep a copy of " << name
+                              << " in " << paths::pkg_dir() << "\n";
+                    complete = false;
+                }
+            }
+        } else {
             std::cout << "  " << col::cross() << " Could not copy " << name << "\n";
             complete = false;
         }

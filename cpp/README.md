@@ -63,7 +63,9 @@ uses, so the terms are `LICENSE` and not `LICENSE.md`: a `.md` suffix would make
 the licence read as documentation, and packaging tools and licence scanners look
 for `LICENSE`. A source tree that carries `LICENSE.md` is installed under that
 name rather than renamed, and the check accepts either. A missing one of the
-three is reported like a missing binary and put back by `zanhole repair`.
+three is reported like a missing binary and put back by `zanhole repair` from
+the copy the installation keeps beside its package images in `<data>\pkg`, so
+the repair works on a machine whose build tree is gone.
 
 `zanhole install --check` runs the same probes without changing anything and
 reports what it found: it exits 0 for a complete installation, 1 when Zan-hole
