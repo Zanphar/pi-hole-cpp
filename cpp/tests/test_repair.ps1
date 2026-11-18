@@ -58,8 +58,8 @@ $etcDir = Join-Path $root 'etc'
 $envNames = @(
     'ZANHOLE_ROOT', 'ZANHOLE_DATA_DIR', 'ZANHOLE_CONFIG_DIR', 'ZANHOLE_BIN_DIR',
     'ZANHOLE_LOG_DIR', 'ZANHOLE_RUN_DIR', 'ZANHOLE_WEB_ROOT', 'ZANHOLE_INSTALL_DIR',
-    'ZANHOLE_REPO_DIR', 'ZANHOLE_SERVICE_NAME', 'ZANHOLE_LEGACY_SERVICE_NAME',
-    'ZANHOLE_TASK_SUFFIX'
+    'ZANHOLE_REPO_DIR', 'ZANHOLE_PKG_DIR', 'ZANHOLE_SERVICE_NAME',
+    'ZANHOLE_LEGACY_SERVICE_NAME', 'ZANHOLE_TASK_SUFFIX'
 )
 $savedEnv = @{}
 foreach ($name in $envNames) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -97,6 +97,7 @@ try {
     $env:ZANHOLE_WEB_ROOT = Join-Path $root 'www'
     $env:ZANHOLE_INSTALL_DIR = Join-Path $root 'opt'
     $env:ZANHOLE_REPO_DIR = Join-Path $root 'repo'
+    $env:ZANHOLE_PKG_DIR = Join-Path $root 'pkg'
     $env:ZANHOLE_SERVICE_NAME = "zanhole-FTL$suffix"
     $env:ZANHOLE_LEGACY_SERVICE_NAME = "pihole$suffix"
     $env:ZANHOLE_TASK_SUFFIX = $suffix
@@ -159,6 +160,48 @@ try {
         }
     }
 
+    # The copy the boot task restores from. It starts with no build tree and no
+    # network, so the package has to live beside the installation.
+    $pkgDir = $env:ZANHOLE_PKG_DIR
+    foreach ($name in @('zanhole.exe', 'zanhole-FTL.exe', 'zanhole-gui.exe')) {
+        $copy = Join-Path $pkgDir $name
+        Check (Test-Path -LiteralPath $copy) "the repair kept a copy of $name in pkg"
+        if (Test-Path -LiteralPath $copy) {
+            Check ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -eq
+                   (Get-FileHash -LiteralPath (Join-Path $binDir $name) -Algorithm SHA256).Hash) `
+                "the copy of $name is the installed file"
+        }
+    }
+
+    Write-Stage 'the boot check restores from pkg, with no build tree'
+    $gui = Join-Path $binDir 'zanhole-gui.exe'
+    # The task runs the installed copy, whose directory has no package beside it,
+    # so the copy under pkg is the only place left to restore the panel from.
+    Remove-Item -LiteralPath $gui -Force
+    $bootLog = Join-Path $env:ZANHOLE_LOG_DIR 'boot-repair.log'
+    $linesBefore = @(Get-Content -LiteralPath $bootLog -ErrorAction SilentlyContinue).Count
+    $boot = Invoke-Streamed -Exe (Join-Path $binDir 'zanhole.exe') `
+        -Arguments @('repair', '--boot-check')
+    Check ($boot.Code -eq 2) `
+        "the boot check exits with the problems it cannot fix (got $($boot.Code))"
+    Check (Test-Path -LiteralPath $gui) 'the boot check restored the panel'
+    if (Test-Path -LiteralPath $gui) {
+        Check ((Get-FileHash -LiteralPath $gui -Algorithm SHA256).Hash -eq
+               (Get-FileHash -LiteralPath (Join-Path $pkgDir 'zanhole-gui.exe') -Algorithm SHA256).Hash) `
+            'the restored panel is the copy kept in pkg'
+    }
+    $bootLines = @(Get-Content -LiteralPath $bootLog -ErrorAction SilentlyContinue)
+    Check ($bootLines.Count -eq $linesBefore + 1) `
+        "the boot check wrote one line (before $linesBefore, after $($bootLines.Count))"
+    if ($bootLines.Count -gt 0) {
+        Check ($bootLines[-1] -match
+               '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}  needs attention: \d+ problems? (remain|remains) \(exit 2\)$') `
+            "the line records the verdict (last: $($bootLines[-1]))"
+    }
+    # One line and nothing else: the boot log is a verdict, not a transcript.
+    $printed = @($boot.Text -split "`r?`n" | Where-Object { $_.Trim() })
+    Check ($printed.Count -eq 1) "the boot check printed only its line (got $($printed.Count))"
+
     Write-Stage 'install --check names a binary that is present but damaged'
     $gui = Join-Path $binDir 'zanhole-gui.exe'
     $shippedGui = Join-Path (Split-Path -Parent $CliExe) 'zanhole-gui.exe'
@@ -193,6 +236,29 @@ try {
         Check ((Get-FileHash -LiteralPath $gui -Algorithm SHA256).Hash.ToLower() -eq $guiEntry.Hash) `
             'the record was rewritten with the restored panel'
     }
+
+    Write-Stage 'a record that is out of date with the package is corrected'
+    # An install that replaced the images but not the record leaves the file and
+    # the record disagreeing. The repair restores from a source it trusts and the
+    # record has to follow, or the machine can never be healthy again.
+    $staleLines = @(Get-Content -LiteralPath $record | ForEach-Object {
+        if ($_ -match '^(?<size>\d+) (?<hash>[0-9a-f]{64}) zanhole-gui\.exe$') {
+            '1 ' + $matches['hash'] + ' zanhole-gui.exe'
+        } else { $_ }
+    })
+    Set-Content -LiteralPath $record -Value $staleLines -Encoding ASCII
+    $stale = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check ($stale.Text -match 'zanhole-gui\.exe is \d+ bytes, but the installation recorded 1 bytes') `
+        'the check reports the size the record disagrees with'
+    $corrected = Invoke-Streamed -Exe $CliExe -Arguments @('repair')
+    Check ($corrected.Text -match 'Restored zanhole-gui\.exe') `
+        'the repair restores the file the record disagrees with'
+    Check ($corrected.Text -match 'Recorded the installed files') `
+        'the repair rewrites the record it found out of date'
+    $fixed = Read-BinRecord $record
+    Check ($null -ne $fixed['zanhole-gui.exe'] -and
+           $fixed['zanhole-gui.exe'].Size -eq (Get-Item -LiteralPath $gui).Length) `
+        'the record has the size now installed'
 
     Write-Stage 'install --check wants a record when there is none'
     Remove-Item -LiteralPath $record -Force

@@ -27,6 +27,7 @@
 #include <iostream>
 #include <random>
 #include <regex>
+#include <set>
 #include <thread>
 
 #if defined(_WIN32)
@@ -781,6 +782,45 @@ bool record_bin_files() {
     return fsx::write_file_atomic(bin_record_path(), text, 0644);
 }
 
+// One line per boot, next to the other logs of the installation.
+std::string boot_repair_log_path() { return paths::log_dir() + "\\boot-repair.log"; }
+
+// The last good copy of the package, kept under the data directory rather than
+// beside the executable: the boot task runs from the bin directory, where the
+// image it wants to put back is the damaged one, and it starts with no build
+// tree and no network to fetch another from. A copy that already holds the same
+// bytes is left alone, so a boot with nothing to do writes nothing.
+bool install_package_copy() {
+    if (!platform::is_windows()) return true;  // POSIX restores from its package manager
+    const std::string target_dir = paths::pkg_dir();
+    if (!fsx::mkdir_p(target_dir, 0755)) return false;
+
+    bool complete = true;
+    for (const char* name :
+         {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe", "sqlite3.exe"}) {
+        const std::string source = paths::bin_dir() + "\\" + name;
+        const std::string target = target_dir + "\\" + name;
+        // sqlite3 arrives from winget rather than from the package, so a machine
+        // without one simply has no copy to keep.
+        if (!fsx::is_file(source)) continue;
+        if (fsx::is_file(target) && fsx::file_size(target) == fsx::file_size(source)) {
+            std::string error;
+            const std::string kept = sha256_file_hex(target, &error);
+            if (!kept.empty() && kept == sha256_file_hex(source, &error)) continue;
+        }
+        const image::SwapResult swap = image::replace_image(source, target);
+        if (swap.installed) {
+            std::cout << "  " << col::tick() << " Kept a copy of " << name << " in "
+                      << target_dir << "\n";
+        } else {
+            std::cout << "  " << col::info() << " Could not keep a copy of " << name << ": "
+                      << swap.error << "\n";
+            complete = false;
+        }
+    }
+    return complete;
+}
+
 }  // namespace
 
 InstallationState inspect_installation() {
@@ -821,6 +861,15 @@ InstallationState inspect_installation() {
                 if (std::find(problems.begin(), problems.end(), problem) == problems.end())
                     problems.push_back(problem);
         }
+
+        // The boot task restores from this copy, so it is only useful if it is
+        // there before the boot that needs it. Keeping it is a repair this
+        // machine can make while it is up, which is why it is reported here
+        // rather than discovered when nothing can be restarted.
+        for (const char* name : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe"}) {
+            const std::string copy = paths::pkg_dir() + "\\" + name;
+            if (!fsx::is_file(copy)) problems.push_back("missing the last good copy " + copy);
+        }
     }
 
     const std::string toml = config_dir() + (windows ? "\\zanhole.toml" : "/zanhole.toml");
@@ -849,7 +898,8 @@ InstallationState inspect_installation() {
         // whether it exists; `--check` is meant to run as a normal user, so it
         // stays quiet about them instead of inventing a fault.
         if (has_command("schtasks") && platform::is_admin()) {
-            for (const char* base : {"Zan-hole Gravity", "Zan-hole Update", "Zan-hole Flush"}) {
+            for (const char* base : {"Zan-hole Gravity", "Zan-hole Update", "Zan-hole Flush",
+                                     "Zan-hole Boot Check"}) {
                 const std::string task = paths::scheduled_task(base);
                 if (!run({"schtasks", "/Query", "/TN", task}).ok())
                     problems.push_back("missing scheduled task " + task);
@@ -2217,6 +2267,14 @@ bool install_windows_tasks() {
          {"/SC", "DAILY", "/ST", clock(update_hour(gen), minute(gen))}},
         {paths::scheduled_task("Zan-hole Flush"), cat("\"", self, "\" flush once quiet"),
          {"/SC", "DAILY", "/ST", "00:00"}},
+        // The installation checks itself as the machine starts, one step after
+        // the service has had a chance to come up: a binary that a scanner, an
+        // update or a failed copy removed is put back before anyone notices,
+        // and the repair runs from the copy under pkg, so it needs no network
+        // and no build tree.
+        {paths::scheduled_task("Zan-hole Boot Check"),
+         cat("\"", self, "\" repair --boot-check"),
+         {"/SC", "ONSTART", "/DELAY", "0002:00"}},
     };
 
     bool okay = true;
@@ -2689,6 +2747,11 @@ int installer_run(const std::vector<std::string>& args) {
     else
         std::cout << "  " << col::info() << " Could not record the installed files in "
                   << bin_record_path() << "\n";
+    // And the copy the boot task restores from: it starts with no build tree and
+    // no network, so the package has to be here before the boot that needs it.
+    if (!install_package_copy())
+        std::cout << "  " << col::info() << " Could not keep a last good copy of the package in "
+                  << paths::pkg_dir() << "\n";
 #endif
     // Steps whose failure leaves part of the installation missing report here
     // instead of being forgotten: the run continues, because the rest is still
@@ -2857,21 +2920,59 @@ int installer_run(const std::vector<std::string>& args) {
 }
 
 int repair_run(const std::vector<std::string>& args) {
-    (void)args;
 #if !defined(_WIN32)
+    (void)args;
     // The POSIX binaries come from the package manager and there are no
     // shortcuts, so the full in-place repair is still what a repair means.
     return installer_run({"--repair"});
 #else
+    bool boot = false;
+    for (const std::string& arg : args)
+        if (arg == "--boot-check" || arg == "--quiet") boot = true;
+
+    // The boot task keeps one line per boot. The steps below print a screenful,
+    // and a log that grows by a screenful at every start hides the one line that
+    // says whether the machine was healthy.
+    std::ostringstream hidden;
+    std::streambuf* console = std::cout.rdbuf();
+    if (boot) std::cout.rdbuf(hidden.rdbuf());
+    struct RestoreConsole {
+        std::streambuf* buffer;
+        ~RestoreConsole() { std::cout.rdbuf(buffer); }
+    } restore_console{console};
+
+    // Every exit goes through here, so a boot that found nothing to do is in the
+    // log as well: a log that only grows when something breaks cannot tell
+    // "nothing was wrong" from "the check never ran".
+    const auto finish = [&](int status, const std::string& outcome) {
+        if (!boot) return status;
+        std::cout.rdbuf(console);
+        const std::string line =
+            fsx::format_now("%Y-%m-%d %H:%M:%S") + "  " + outcome + " (exit " + to_str(status) +
+            ")\n";
+        if (!fsx::mkdir_p(paths::log_dir(), 0755) ||
+            !fsx::append_file(boot_repair_log_path(), line)) {
+            std::cout << "  " << col::cross() << " Could not write the boot log "
+                      << boot_repair_log_path() << "\n";
+            return status;
+        }
+        std::cout << line;
+        return status;
+    };
+
     const InstallationState before = inspect_installation();
     if (!before.installed) {
         std::cout << "\n  " << col::info() << " Zan-hole is not installed on this computer; run "
                   << "'zanhole install' instead\n";
-        return 1;
+        return finish(1, "Zan-hole is not installed");
     }
 
     bool complete = true;
     bool restored = false;
+    // The binaries this run put back from a source it trusts. They are recorded
+    // even when they disagree with an older record: the record is then simply
+    // out of date with the package the installation carries.
+    std::set<std::string> restored_names;
     const std::string package = std::filesystem::path(self_executable()).parent_path().string();
 
     std::cout << "\n  Restoring the installed binaries\n";
@@ -2889,11 +2990,14 @@ int repair_run(const std::vector<std::string>& args) {
             continue;
         }
         // The binary is restored from the package this executable was started
-        // from, never downloaded: the repair has to work on the machine that has
-        // no DNS, and a build tree or an unpacked setup carries it.
+        // from, then from the copy kept under pkg, never downloaded: the repair
+        // has to work on the machine that has no DNS, and the boot task runs
+        // from the bin directory, where the copy that is wrong is the one it
+        // wants to put back.
         std::string source;
-        for (const std::string& candidate :
-             {package + "\\" + name, paths::install_dir() + "\\" + name}) {
+        for (const std::string& candidate : {package + "\\" + name,
+                                            paths::pkg_dir() + "\\" + name,
+                                            paths::install_dir() + "\\" + name}) {
             if (fsx::is_file(candidate) && !paths_equivalent(candidate, target)) {
                 source = candidate;
                 break;
@@ -2901,7 +3005,8 @@ int repair_run(const std::vector<std::string>& args) {
         }
         if (source.empty()) {
             std::cout << "  " << col::cross() << " " << fault << ", and no copy of " << name
-                      << " is beside " << self_executable() << "\n";
+                      << " is beside " << self_executable() << " or in " << paths::pkg_dir()
+                      << "\n";
             complete = false;
             continue;
         }
@@ -2910,6 +3015,7 @@ int repair_run(const std::vector<std::string>& args) {
         if (swap.installed) {
             std::cout << "  " << col::tick() << " Restored " << name << " from " << source << "\n";
             restored = true;
+            restored_names.insert(lower(name));
         } else {
             std::cout << "  " << col::cross() << " Could not restore " << name << ": "
                       << swap.error << "\n";
@@ -2941,21 +3047,37 @@ int repair_run(const std::vector<std::string>& args) {
     install_documents();
 
     // The record is written last, from the files now in place, and only when it
-    // does not still name a fault: hashing a file this repair could not restore
-    // would declare the damaged copy good.
-    const std::vector<std::string> still_wrong = bin_content_problems(known);
-    if (!still_wrong.empty()) {
+    // does not still name a fault this repair could not put right: hashing a
+    // damaged copy would declare it good. A file restored from a source this run
+    // trusts is not such a fault -- the record is out of date, not the file, and
+    // a boot that finds every file as the record describes it writes nothing.
+    bool still_unverified = false;
+    for (const BinRecord& entry : known) {
+        if (restored_names.count(lower(entry.name)) != 0) continue;
+        if (!bin_file_problem(paths::bin_dir() + "\\" + entry.name, known).empty())
+            still_unverified = true;
+    }
+    if (still_unverified) {
         std::cout << "  " << col::info()
                   << " The record of the installed files is left unchanged: it still names a "
                      "fault this repair could not put right\n";
         complete = false;
-    } else if (record_bin_files()) {
-        std::cout << "  " << col::tick() << " Recorded the installed files in "
-                  << bin_record_path() << "\n";
     } else {
-        std::cout << "  " << col::cross() << " Could not record the installed files in "
-                  << bin_record_path() << "\n";
-        complete = false;
+        // The copy the boot check restores from, refreshed now that the files
+        // it is taken from are verified.
+        install_package_copy();
+        if (!recorded || restored) {
+            if (record_bin_files())
+                std::cout << "  " << col::tick() << " Recorded the installed files in "
+                          << bin_record_path() << "\n";
+            else {
+                std::cout << "  " << col::cross() << " Could not record the installed files in "
+                          << bin_record_path() << "\n";
+                complete = false;
+            }
+        } else {
+            std::cout << "  " << col::tick() << " The installed files match the record\n";
+        }
     }
 
     // The verdict comes from the same probe `install --check` uses, so a repair
@@ -2966,14 +3088,16 @@ int repair_run(const std::vector<std::string>& args) {
                   << col::nc();
         if (restored) std::cout << " (repaired)";
         std::cout << "\n";
-        return complete ? 0 : 1;
+        return finish(complete ? 0 : 1, restored ? "healthy, files restored" : "healthy");
     }
     std::cout << "\n  Problems that remain:\n";
     for (const std::string& problem : after.problems)
         std::cout << "      " << col::cross() << " " << problem << "\n";
     std::cout << "  " << col::info()
               << " These need the full in-place repair: zanhole install --repair\n";
-    return 2;
+    return finish(2,
+                  "needs attention: " + to_str(static_cast<long long>(after.problems.size())) +
+                      (after.problems.size() == 1 ? " problem remains" : " problems remain"));
 #endif
 }
 
