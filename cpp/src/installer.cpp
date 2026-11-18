@@ -847,6 +847,27 @@ InstallationState inspect_installation() {
         problems.push_back("missing " + binary);
     }
 
+    // The terms, the readme and the changelog are as much part of an
+    // installation as the binaries: one is what the product is licensed under
+    // and the others are what a user reads before running it. A repair can put
+    // them back from the package the executable came from, so their absence
+    // belongs in the same verdict as a missing binary instead of surfacing the
+    // next time someone looks for the licence. The licence keeps the name it
+    // has at its source, so either spelling counts as installed.
+    const std::string document_sep = windows ? "\\" : "/";
+    const std::vector<std::pair<std::string, std::vector<std::string>>> documents = {
+        {"LICENSE", {"LICENSE.md", "LICENSE"}},
+        {"README.md", {"README.md"}},
+        {"CHANGES.md", {"CHANGES.md"}},
+    };
+    for (const auto& document : documents) {
+        bool present = false;
+        for (const std::string& name : document.second)
+            if (fsx::is_file(install_dir() + document_sep + name)) present = true;
+        if (!present)
+            problems.push_back("missing " + install_dir() + document_sep + document.first);
+    }
+
     // A binary that is present is not a binary that works. The record of what
     // the installation put there is what separates a healthy file from one a
     // stopped copy truncated, a full disk emptied or another build replaced;

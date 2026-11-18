@@ -130,6 +130,31 @@ try {
         }
     }
 
+    Write-Stage 'install --check names a document that is missing'
+    # The terms and the changelog are part of the installation, not decoration:
+    # a copy without them is a repair case, and the verdict has to say so.
+    $documented = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check (-not ($documented.Text -match 'missing .*LICENSE')) `
+        'a documented installation reports no missing licence'
+    Remove-Item -LiteralPath (Join-Path $installDir 'LICENSE') -Force
+    Remove-Item -LiteralPath (Join-Path $installDir 'CHANGES.md') -Force
+    $undocumented = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check ($undocumented.Code -eq 2) `
+        "a missing document needs repair (exit $($undocumented.Code))"
+    Check ($undocumented.Text -match 'missing .*LICENSE') 'the check names the missing licence'
+    Check ($undocumented.Text -match 'missing .*CHANGES\.md') 'the check names the missing changelog'
+    Check (-not ($undocumented.Text -match 'missing .*README\.md')) `
+        'the check leaves the readme that is present alone'
+
+    $redocumented = Invoke-Streamed -Exe $CliExe -Arguments @('repair')
+    Check ($redocumented.Text -match 'LICENSE') 'the repair reports the licence it restored'
+    Check (Test-Path -LiteralPath (Join-Path $installDir 'LICENSE')) 'the repair restores the licence'
+    Check (Test-Path -LiteralPath (Join-Path $installDir 'CHANGES.md')) 'the repair restores the changelog'
+    $restored = Invoke-Streamed -Exe $CliExe -Arguments @('install', '--check')
+    Check (-not ($restored.Text -match 'missing .*LICENSE')) 'the restored licence is no longer a fault'
+    Check (-not ($restored.Text -match 'missing .*CHANGES\.md')) `
+        'the restored changelog is no longer a fault'
+
     # The last-known-good record of the bin directory. A file at the right path
     # is not a working file, so the check compares against this: every installed
     # binary with the size and SHA-256 it had when it was put there.
