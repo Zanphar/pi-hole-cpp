@@ -3,7 +3,12 @@ param(
     [Parameter(Mandatory = $true)][string]$BinDir,
     [Parameter(Mandatory = $true)][string]$StubExe,
     [string]$PanelStubExe = '',
-    [string]$OutputDir = ''
+    [string]$OutputDir = '',
+    # Authenticode. Defaults come from the environment so build.sh/build.bat
+    # sign without having to pass anything; see the Signing section of README.md.
+    [string]$SignThumbprint = $env:ZANHOLE_SIGN_THUMBPRINT,
+    [string]$SignPfx = $env:ZANHOLE_SIGN_PFX,
+    [string]$SignPfxPassword = $env:ZANHOLE_SIGN_PFX_PASSWORD
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +49,38 @@ foreach ($name in $required) {
 $templates = Join-Path $bin 'templates'
 if (-not (Test-Path -LiteralPath $templates)) {
     throw "Missing templates directory: $templates"
+}
+
+# Authenticode. Packages are signed when a certificate is configured (see the
+# Signing section of README.md); sign.ps1 succeeds quietly when none is, so a
+# package built without one still works.
+$signScript = Join-Path $packagingDir 'sign.ps1'
+function Test-AlreadySigned([string]$File) {
+    if (-not (Test-Path -LiteralPath $File)) { return $false }
+    return (Get-AuthenticodeSignature -LiteralPath $File).Status -eq 'Valid'
+}
+# One file per child process: -File passes every argument as a string, so an
+# array would spill into the next parameter instead of filling -Path.
+function Sign-Paths([string[]]$Paths) {
+    $configured = -not [string]::IsNullOrEmpty($SignThumbprint) -or
+        -not [string]::IsNullOrEmpty($SignPfx)
+    foreach ($file in $Paths) {
+        if ($configured -and (Test-AlreadySigned $file)) { continue }
+        $arguments = @('-Path', $file)
+        if ($SignThumbprint) { $arguments += @('-Thumbprint', $SignThumbprint) }
+        if ($SignPfx) { $arguments += @('-PfxPath', $SignPfx) }
+        if ($SignPfxPassword) { $arguments += @('-PfxPassword', $SignPfxPassword) }
+        if ($configured) { $arguments += '-RequireSignature' }
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $signScript @arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "Authenticode signing failed for: $file"
+        }
+    }
+}
+function Sign-Directory([string]$Directory) {
+    $files = @(Get-ChildItem -LiteralPath $Directory -Filter '*.exe' -File |
+        ForEach-Object { $_.FullName })
+    Sign-Paths $files
 }
 
 # Both installers are a stub executable with a ZIP payload appended, followed by
@@ -89,6 +126,9 @@ New-Item -ItemType Directory -Path $stageBin | Out-Null
 foreach ($name in $required) {
     Copy-Item -LiteralPath (Join-Path $bin $name) -Destination $stageBin
 }
+# Signed before the zip is written, so the executables a user unpacks carry a
+# signature that names their publisher.
+Sign-Directory $stageBin
 Copy-Item -LiteralPath $templates -Destination $stage -Recurse
 Copy-Item -LiteralPath (Join-Path $repoDir 'LICENSE') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $cppDir 'README.md') -Destination (Join-Path $stage 'README.md')
@@ -113,6 +153,7 @@ try {
     foreach ($name in $required) {
         Copy-Item -LiteralPath (Join-Path $bin $name) -Destination $payloadBin
     }
+    Sign-Directory $payloadBin
     Copy-Item -LiteralPath $templates -Destination $payloadDir -Recurse
     # The payload is unpacked to a temporary directory and `bin\zanhole.exe
     # install` runs from it; the documents sit beside bin/ so the installer
@@ -121,6 +162,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $cppDir 'README.md') -Destination (Join-Path $payloadDir 'README.md')
     Copy-Item -LiteralPath (Join-Path $cppDir 'CHANGES.md') -Destination (Join-Path $payloadDir 'CHANGES.md')
     New-PayloadInstaller -StubPath $stub -PayloadDir $payloadDir -Destination $setup
+    # The installer itself is not signed. Its payload is located by the 16 bytes
+    # at the end of the file, and signtool appends its certificate table there,
+    # so signing after the payload is appended makes extract_payload read the
+    # signature as a trailer. Signing before appending would invalidate the
+    # signature instead. Lifting this needs a trailer the stub can find by
+    # scanning backwards, which is a change to the installer format.
 }
 finally {
     Remove-Item -LiteralPath $payloadRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -136,6 +183,7 @@ if (Test-Path -LiteralPath $panelStage) {
 $panelStageBin = Join-Path $panelStage 'bin'
 New-Item -ItemType Directory -Path $panelStageBin -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $bin 'zanhole-gui.exe') -Destination $panelStageBin
+Sign-Directory $panelStageBin
 Copy-Item -LiteralPath (Join-Path $repoDir 'LICENSE') -Destination $panelStage
 Copy-Item -LiteralPath (Join-Path $cppDir 'README.md') `
     -Destination (Join-Path $panelStage 'README.md')
@@ -157,6 +205,7 @@ New-Item -ItemType Directory -Path (Join-Path $panelPayloadDir 'bin') -Force | O
 try {
     Copy-Item -LiteralPath (Join-Path $bin 'zanhole-gui.exe') `
         -Destination (Join-Path $panelPayloadDir 'bin')
+    Sign-Directory (Join-Path $panelPayloadDir 'bin')
     New-PayloadInstaller -StubPath $panelStub -PayloadDir $panelPayloadDir `
         -Destination $panelSetup
 }

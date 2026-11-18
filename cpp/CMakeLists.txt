@@ -94,6 +94,39 @@ if(WIN32)
                PROPERTY OBJECT_DEPENDS "${ZANHOLE_WEB_ASSET_FILES}")
 endif()
 
+# Authenticode signing. Defender and SmartScreen treat an unsigned executable
+# from an unknown publisher as a likely unwanted program, and this product puts
+# itself in a bin directory and registers scheduled tasks -- the shape their
+# machine-learning heuristics score highest. Signing is opt-in so a machine
+# without a certificate still builds; see the Signing section of README.md.
+set(ZANHOLE_SIGN_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/packaging/sign.ps1")
+function(zanhole_sign target)
+  if(NOT WIN32 OR NOT EXISTS "${ZANHOLE_SIGN_SCRIPT}")
+    return()
+  endif()
+  if(ZANHOLE_SIGN_THUMBPRINT OR DEFINED ENV{ZANHOLE_SIGN_THUMBPRINT}
+     OR DEFINED ENV{ZANHOLE_SIGN_PFX})
+    set(sign_args -Path "$<TARGET_FILE:${target}>" -RequireSignature)
+    if(ZANHOLE_SIGN_THUMBPRINT)
+      list(APPEND sign_args -Thumbprint "${ZANHOLE_SIGN_THUMBPRINT}")
+    endif()
+    add_custom_command(TARGET ${target} POST_BUILD
+      COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+              -File "${ZANHOLE_SIGN_SCRIPT}" ${sign_args}
+      COMMENT "Signing ${target} (Authenticode)"
+      VERBATIM)
+  endif()
+endfunction()
+
+if(WIN32)
+  if(ZANHOLE_SIGN_THUMBPRINT OR DEFINED ENV{ZANHOLE_SIGN_THUMBPRINT}
+     OR DEFINED ENV{ZANHOLE_SIGN_PFX})
+    message(STATUS "Zan-hole: executables are Authenticode-signed after each link")
+  else()
+    message(STATUS "Zan-hole: executables are unsigned (set -DZANHOLE_SIGN_THUMBPRINT=... or ZANHOLE_SIGN_PFX)")
+  endif()
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -182,6 +215,7 @@ target_compile_definitions(zanhole PRIVATE
 if(WIN32)
   zanhole_embed_icon(zanhole "zanhole-cli.ico"
                      "Zan-hole command line interface" "zanhole.exe")
+  zanhole_sign(zanhole)
 endif()
 if(MSVC)
   target_compile_options(zanhole PRIVATE /W4)
@@ -239,6 +273,7 @@ if(WIN32)
   zanhole_embed_icon(zanhole-FTL "zanhole-ftl.ico"
                      "Zan-hole DNS resolver and web interface" "zanhole-FTL.exe")
   target_sources(zanhole-FTL PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/resources/web_assets.rc)
+  zanhole_sign(zanhole-FTL)
 endif()
 
 # Stand-in for the zanhole CLI used by the gravity stream test: it prints the
@@ -342,6 +377,15 @@ if(WIN32)
             -CliExe $<TARGET_FILE:zanhole>
             -FtlExe $<TARGET_FILE:zanhole-FTL>)
   set_tests_properties(doctor PROPERTIES TIMEOUT 180)
+
+  # Signing is opt-in: without a certificate the build must still succeed, and
+  # when one is demanded the signer must not silently produce an unsigned file.
+  add_test(NAME signing
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_signing.ps1)
+  # A warmer environment than a plain build is not needed, but signtool startup
+  # on a cold SDK is slow enough to keep this well above the usual second.
+  set_tests_properties(signing PROPERTIES TIMEOUT 180)
 
   # `repair` restores a binary gone from the bin directory from the package
   # beside the executable -- the state the Desktop shortcuts and the service
@@ -456,6 +500,7 @@ if(WIN32)
   target_include_directories(zanhole-gui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/resources)
   zanhole_embed_icon(zanhole-gui "zanhole-gui.ico"
                      "Zan-hole Control Panel" "zanhole-gui.exe")
+  zanhole_sign(zanhole-gui)
   if(MINGW)
     target_link_options(zanhole-gui PRIVATE -municode)
   endif()
