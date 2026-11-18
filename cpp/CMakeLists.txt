@@ -126,6 +126,7 @@ add_library(zanhole_core STATIC
   src/config.cpp
   src/service_state.cpp
   src/windows_service.cpp
+  src/image_swap.cpp
   src/gravity_parse.cpp
   src/platform.cpp
   src/dns_monitor.cpp

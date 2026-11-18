@@ -13,6 +13,7 @@
 #include "zanhole/dns_config.hpp"
 #include "zanhole/dns_monitor.hpp"
 #include "zanhole/gravity.hpp"
+#include "zanhole/image_swap.hpp"
 #include "zanhole/json.hpp"
 #include "zanhole/net.hpp"
 #include "zanhole/platform.hpp"
@@ -442,6 +443,20 @@ WindowsServiceInfo windows_service_info(const std::string& name) {
     }
     CloseServiceHandle(manager);
     return info;
+}
+
+// The image a service starts, taken from its registered command line. The path
+// is quoted when it contains spaces and may be followed by arguments.
+std::string service_image_path(const std::string& binary_path) {
+    const std::string text = trim(binary_path);
+    if (text.empty()) return {};
+    if (text.front() == '"') {
+        const std::size_t end = text.find('"', 1);
+        if (end == std::string::npos) return {};
+        return text.substr(1, end - 1);
+    }
+    const std::size_t end = text.find_first_of(" \t");
+    return end == std::string::npos ? text : text.substr(0, end);
 }
 
 // A rule that cannot be listed is not reported as missing: the check must not
@@ -1097,40 +1112,28 @@ bool ftl_install(const std::string& binary) {
             run({"sc", "config", service, "start=", "auto"});
         }
 
-        bool copied = iequals(source, target);
-        std::string aside;
-        for (int attempt = 0; !copied && attempt < 20; ++attempt) {
-            if (fsx::copy_file(source, target)) {
-                copied = true;
-                break;
-            }
-            if (aside.empty()) {
-                // Move the running image out of the way, then retry right
-                // away. Suffixes keep earlier leftovers from blocking us.
-                for (int suffix = 1; suffix <= 9; ++suffix) {
-                    const std::string candidate =
-                        target + (suffix == 1 ? ".old" : ".old" + to_str(suffix));
-                    if (fsx::rename_path(target, candidate)) {
-                        aside = candidate;
-                        break;
-                    }
-                }
-                if (!aside.empty()) continue;
-            }
-            // Something else (an antivirus scanner, usually) is holding the
-            // file; retry briefly instead of failing the whole install.
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        }
-        if (!copied) {
-            // Put the original image back so the service can still start.
-            if (!aside.empty()) fsx::rename_path(aside, target);
+        // The swap stages the new image beside the served path, verifies it byte
+        // for byte, and only then moves it into place. An install that claims to
+        // have put a new image there has to leave one the service can start: a
+        // path without an image is a service that fails at the next boot with
+        // "the system cannot find the file specified", taking DNS and the admin
+        // panel down with it.
+        const image::SwapResult swap = image::replace_image(source, target);
+        if (!swap.installed) {
             print_fail(str);
+            std::cout << "  " << col::red() << "Error: " << swap.error << col::nc() << "\n";
+            if (!swap.leftover.empty())
+                std::cout << "  " << col::info() << " The previous image is kept at "
+                          << swap.leftover << "; copy it to " << target
+                          << " if the service cannot start\n";
             return false;
         }
-        if (!aside.empty()) {
+        if (!swap.leftover.empty()) {
             // The previous image stays locked until the service restarts, so
-            // ask Windows to remove it at the next boot when that is the case.
-            if (!fsx::remove_file(aside)) platform::schedule_delete(aside);
+            // ask Windows to remove it at the next boot. This is reached only
+            // with a verified image in place: scheduling it before that is how
+            // a reboot once deleted the only copy this installation had.
+            platform::schedule_delete(swap.leftover);
         }
 
         fsx::remove_file(paths::pid_file());
@@ -1143,6 +1146,27 @@ bool ftl_install(const std::string& binary) {
                  "DisplayName=", "Zan-hole FTL"});
         }
         run({"sc", "description", service, "Zan-hole DNS filtering engine (C++ port)"});
+
+        // Read back what the service will actually start instead of trusting the
+        // command above: a registered path that does not resolve is a service
+        // that dies at the next boot, and nothing says so until then.
+        const WindowsServiceInfo registered = windows_service_info(service);
+        const std::string registered_image = service_image_path(registered.binary_path);
+        if (!fsx::is_file(target) || !fsx::has_content(target)) {
+            print_fail(str);
+            std::cout << "  " << col::red() << "Error: " << target
+                      << " is not a startable image; the service would fail at the next boot"
+                      << col::nc() << "\n";
+            return false;
+        }
+        if (!registered.exists || !iequals(registered_image, target)) {
+            print_fail(str);
+            std::cout << "  " << col::red() << "Error: " << service
+                      << " is registered to start '"
+                      << (registered_image.empty() ? std::string("nothing") : registered_image)
+                      << "', not " << target << col::nc() << "\n";
+            return false;
+        }
         print_done(str);
         return true;
     }
