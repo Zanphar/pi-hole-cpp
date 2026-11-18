@@ -14,6 +14,7 @@
 #include "zanhole/query_store.hpp"
 #include "zanhole/core.hpp"
 #include "zanhole/platform.hpp"
+#include "zanhole/ftl_log.hpp"
 #include "zanhole/windows_service.hpp"
 
 #include <csignal>
@@ -185,6 +186,13 @@ int run_engine(FtlState& state, const std::function<void()>& ready = {}) {
     fsx::mkdir_p(paths::log_dir(), 0755);
     fsx::mkdir_p(paths::run_dir(), 0755);
 
+    // The SCM discards the stdout of a service, so everything from here on is
+    // also written to FTL.log: a start that fails at boot has to say why
+    // somewhere, or the only record is a bare "failed to start" event.
+    ftllog::attach(config_lookup("files.log.ftl"));
+    std::cout << "zanhole-FTL " << ZANHOLE_FTL_VERSION << " starting (pid " << process_id()
+              << ", " << paths::config_dir() << ")\n";
+
     FtlConfig config = load_ftl_config();
     fsx::mkdir_p(paths::data_dir(), 0755);
     if (cfg::file_get("dns.dnssec") == "true")
@@ -270,6 +278,9 @@ int run_engine(FtlState& state, const std::function<void()>& ready = {}) {
     save_query_counters(state);
     fsx::remove_file(paths::pid_file());
     g_signal_state = nullptr;
+    std::cout << "zanhole-FTL " << ZANHOLE_FTL_VERSION
+              << (dns_served ? " stopped" : " stopped without serving DNS") << " (exit "
+              << (dns_served ? 0 : 1) << ")\n";
     return dns_served ? 0 : 1;
 }
 
@@ -376,6 +387,9 @@ void WINAPI service_main(DWORD, LPWSTR*) {
     // Report a failure as one. A service that could not serve DNS must not look
     // like a clean stop, and winsvc::configure() sets the failure-actions flag
     // that makes the SCM act on this code instead of reading it as a stop.
+    if (status != 0)
+        std::cerr << "zanhole-FTL: could not serve; reporting failure " << status
+                  << " to Windows so its recovery actions restart the service\n";
     g_service_status_data.dwWin32ExitCode =
         status == 0 ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR;
     g_service_status_data.dwServiceSpecificExitCode = static_cast<DWORD>(status);

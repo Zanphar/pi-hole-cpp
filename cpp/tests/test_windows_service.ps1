@@ -273,6 +273,17 @@ gravity = "$($root.Replace('\', '\\'))\\etc/gravity.db"
     Check ($running -and $answer -and $answer.Address -eq '0.0.0.0') `
         "blocked DNS answer for $blocked (rcode=$($answer.Rcode), address=$($answer.Address))"
 
+    # The SCM discards a service's stdout, so the daemon keeps its own record.
+    # Without FTL.log a start that fails at boot leaves only a bare "the service
+    # failed to start" event and no reason anywhere on the machine.
+    $ftlLog = Join-Path $logDir 'FTL.log'
+    Check (Test-Path -LiteralPath $ftlLog) 'the service writes its own log'
+    if (Test-Path -LiteralPath $ftlLog) {
+        $ftlText = Get-Content -LiteralPath $ftlLog -Raw
+        Check ($ftlText -match 'zanhole-FTL .* starting') 'FTL.log records the start'
+        Check ($ftlText -match 'DNS server listening on port') 'FTL.log records the DNS listener'
+    }
+
     $allowedAnswer = Query-Allowed
 
     # The day and lifetime counters are kept in a sidecar next to the query

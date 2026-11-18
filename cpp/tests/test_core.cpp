@@ -6,6 +6,7 @@
 #include "zanhole/config.hpp"
 #include "zanhole/core.hpp"
 #include "zanhole/dns_config.hpp"
+#include "zanhole/ftl_log.hpp"
 #include "zanhole/gravity.hpp"
 #include "zanhole/image_swap.hpp"
 #include "zanhole/json.hpp"
@@ -741,6 +742,39 @@ void test_image_swap() {
     fsx::remove_all(dir);
 }
 
+// A service's stdout is discarded by the SCM, so the daemon mirrors its own
+// messages into FTL.log: a start that fails at boot has to say why somewhere.
+void test_ftl_log() {
+    std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / ("zanhole-log-" + fsx::random_token(8));
+    fsx::mkdir_p(dir, 0755);
+    const std::string path = (dir / "FTL.log").string();
+
+    check(ftllog::attach(path), "the log attaches");
+    std::cout << "a line for the log\n";
+    std::cerr << "an error for the log\n";
+    std::cout.flush();
+    std::cerr.flush();
+    ftllog::detach();
+
+    const std::string text = fsx::read_file(path).value_or("");
+    check(contains(text, "a line for the log"), "stdout reaches FTL.log");
+    check(contains(text, "an error for the log"), "stderr reaches FTL.log");
+
+    // A restart appends: the failure being investigated must survive the next
+    // start, and messages still reach the console while the log is attached.
+    check(ftllog::attach(path), "the log attaches again");
+    std::cout << "a line from the next run\n";
+    std::cout.flush();
+    ftllog::detach();
+    const std::string appended = fsx::read_file(path).value_or("");
+    check(contains(appended, "a line for the log") &&
+              contains(appended, "a line from the next run"),
+          "a restart appends to the log instead of replacing it");
+
+    fsx::remove_all(dir);
+}
+
 int main() {
     test_paths();
     test_path_entries();
@@ -762,6 +796,7 @@ int main() {
     test_netstat_ports();
     test_service_state();
     test_image_swap();
+    test_ftl_log();
 
     if (failures == 0) {
         std::cout << "All core tests passed\n";
