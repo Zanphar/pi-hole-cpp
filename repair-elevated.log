@@ -1,0 +1,40 @@
+
+  [✓] Root user check
+
+        .;;,.
+        .ccccc:,.
+         :cccclll:.      ..,,
+          :ccccclll.   ;ooodc
+           'ccll:;ll .oooodc
+             .;cll.;;looo:.
+                 .. ','.
+                .',,,,,,'.
+              .',,,,,,,,,,.
+            .',,,,,,,,,,,,....
+          ....''',,,,,,,'.......
+        .........  ....  .........
+        ..........      ..........
+        ..........      ..........
+        .........  ....  .........
+          ........,,,,,,,'......
+            ....',,,,,,,,,,,,.
+               .',,,,,,,,,'.
+                .',,,,,,'.
+                  ..'''.
+
+
+  [i] Repairing the existing installation in place
+  [✓] The configuration and the entries in gravity.db are kept
+  [i] Detected Microsoft Windows [Version 10.0.26300.9974]
+  [i] Windows detected. No dependency meta package is required.
+  [i] Skipped sqlite3.exe (already installed)
+  [i] Resetting Zan-hole core repository...[K  [✓] Reset Zan-hole core repository
+  [i] Resetting Web interface repository...[K  [✓] Reset Web interface repository
+  [i] Skipping user creation (not required on Windows)
+
+  [i] FTL Checks...
+
+  [i]Downloading and Installing FTL
+  [i] Installing zanhole-FTL (C++ port)...[K  [✓] Installing zanhole-FTL (C++ port)
+[K  [✓] Updated zanhole-FTL.exe
+  [i] Installing scripts...[K  [✗] Installing scripts

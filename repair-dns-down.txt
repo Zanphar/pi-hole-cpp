@@ -1,0 +1,51 @@
+﻿=== stop zanhole-FTL ===
+SERVICE_NAME: zanhole-FTL 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 3  STOP_PENDING 
+                                (STOPPABLE, NOT_PAUSABLE, ACCEPTS_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+=== service state ===
+SERVICE_NAME: zanhole-FTL 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 1  STOPPED 
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+=== flush DNS cache ===
+Windows IP Configuration
+
+Successfully flushed the DNS Resolver Cache.
+=== port 53 listeners after stop ===
+
+=== DNS servers configured on the adapters ===
+InterfaceAlias ServerAddresses     
+-------------- ---------------     
+Ethernet       {127.0.0.1, 1.1.1.1}
+Wi-Fi          {127.0.0.1, 1.1.1.1}
+=== Resolve-DnsName example.net (Windows resolver, not cached) ===
+Name        Type IPAddress     Status
+----        ---- ---------     ------
+example.net    A 104.20.21.8         
+example.net    A 172.66.175.59
+=== Resolve-DnsName www.wikipedia.org (second name, not cached) ===
+Name                Type IPAddress      Status
+----                ---- ---------      ------
+www.wikipedia.org  CNAME                      
+dyna.wikimedia.org     A 208.80.154.224
+=== nslookup example.net (queries only the first server) ===
+nslookup.exe : *** UnKnown can't find example.net: No response from server
+At C:\Users\Bored\Desktop\Projects\pi-hole-cpp\cpp\build\dns-down-test.ps1:27 char:12
++ Add-Line ((nslookup.exe example.net 2>&1 | Out-String).Trim())
++            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (*** UnKnown can...nse from server:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Server:  UnKnown
+Address:  ::1
+=== HTTPS request through the system resolver ===
+HTTP=200

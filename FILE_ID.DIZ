@@ -1,0 +1,10 @@
+Zan-hole for Windows v6.156.24
+Native C++ core, Windows 10/11
+x64. Network-wide ad blocking
+without client software.
+--------------------------------
+DNS sinkhole + REST API +
+embedded AdminLTE dashboard,
+one self-contained installer.
+No PHP, no lighttpd, no runtime
+DLLs. Free software, EUPL-1.2.

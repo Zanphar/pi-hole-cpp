@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zan-hole for your platform — native DNS filtering</title>
+  <meta name="description" content="Zan-hole for Windows 10 and 11: filtering DNS, gravity, the zanhole CLI, the REST API and the official v6 dashboard as four self-contained native executables.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Zan-hole for your platform — native DNS filtering">
+  <meta property="og:description" content="The Zan-hole core rebuilt in C++20 for Windows 10 and 11, with the official v6 dashboard compiled in.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/admin-login.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 13C18 6 11 3 5 5c0 6 6 10 15 8z' fill='%2322c55e'/%3E%3Cpath d='M20 13c2-7 9-10 15-8 0 6-6 10-15 8z' fill='%2316a34a'/%3E%3Ccircle cx='20' cy='24.5' r='11' fill='none' stroke='%23c8102e' stroke-width='7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-header>
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Zan-hole for your platform — back to top">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40">
+            <path d="M20 13C18 6 11 3 5 5c0 6 6 10 15 8z" fill="#22c55e"/>
+            <path d="M20 13c2-7 9-10 15-8 0 6-6 10-15 8z" fill="#16a34a"/>
+            <circle cx="20" cy="24.5" r="11" fill="none" stroke="currentColor" stroke-width="7"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Zan-hole</span>
+          <span class="brand-tag">for your platform</span>
+        </span>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-controls="primaryNav" aria-expanded="false" aria-label="Open navigation">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav class="nav" id="primaryNav" aria-label="Primary">
+        <a href="#overview">Overview</a>
+        <a href="#features">Features</a>
+        <a href="#requirements">Requirements</a>
+        <a href="#install">Install</a>
+        <a href="#build">Build</a>
+        <a href="#resources">Resources</a>
+        <a class="btn btn-primary btn-sm nav-cta" href="../dist/Zan-hole-Setup-6.156.24.exe">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>Native Windows build · v6.156.24</p>
+          <h1>Network-wide ad blocking,<br><span class="accent">made for your platform.</span></h1>
+          <p class="lede">
+            Zan-hole filters DNS for every device on your network. This is the core rebuilt in
+            C++20 as four self-contained executables: the filtering engine, the CLI, the control
+            panel and the installer — with no PHP, no web server and no runtime to install.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="../dist/Zan-hole-Setup-6.156.24.exe">
+              Download for your platform
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0 4-4m-4 4L6 8M4 16h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="../cpp/README.md">Read the documentation</a>
+          </div>
+          <ul class="chips" aria-label="At a glance">
+            <li>Windows 10/11 x64</li>
+            <li>4 native executables</li>
+            <li>EUPL 1.2</li>
+          </ul>
+        </div>
+
+        <figure class="preview">
+          <div class="preview-bar">
+            <span class="preview-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="preview-address">localhost/admin</span>
+          </div>
+          <img src="assets/admin-login.png" width="397" height="767" alt="Zan-hole v6 admin login page served by zanhole-FTL">
+          <figcaption>Official Zan-hole v6 dashboard, served locally by <code>zanhole-FTL</code>.</figcaption>
+        </figure>
+      </div>
+
+      <div class="wrap">
+        <dl class="stats">
+          <div><dt>Executables</dt><dd>4</dd><p>CLI, DNS engine, control panel, installer</p></div>
+          <div><dt>DNS transports</dt><dd>UDP + TCP</dd><p>Filtered in both directions</p></div>
+          <div><dt>Configuration</dt><dd>1 file</dd><p><code>zanhole.toml</code></p></div>
+          <div><dt>Bundled runtimes</dt><dd>0</dd><p>Runtime linked statically</p></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="overview" aria-labelledby="overview-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Overview</p>
+          <h2 id="overview-title">The Zan-hole core, rebuilt for your platform.</h2>
+          <p>
+            The port replaces Zan-hole's shell dispatcher and POSIX services with native Windows
+            executables while keeping the configuration, CLI behaviour and dashboard. The original
+            repository is untouched; all port code lives under <code>cpp/</code>.
+          </p>
+        </div>
+
+        <div class="split">
+          <div class="component-list">
+            <article class="component">
+              <div class="component-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m6 8 6 4 6-4M6 12l6 4 6-4M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              </div>
+              <div>
+                <h3><code>zanhole.exe</code></h3>
+                <p>Command line interface, installer, gravity, allow and deny lists, updates and diagnostics.</p>
+              </div>
+            </article>
+            <article class="component">
+              <div class="component-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </div>
+              <div>
+                <h3><code>zanhole-FTL.exe</code></h3>
+                <p>Filtering DNS over UDP and TCP, the REST API, the embedded dashboard and HTTPS.</p>
+              </div>
+            </article>
+            <article class="component">
+              <div class="component-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9h4M7 13h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </div>
+              <div>
+                <h3><code>zanhole-gui.exe</code></h3>
+                <p>Elevated control panel for blocking, the service, the DNS port and upstream servers.</p>
+              </div>
+            </article>
+            <article class="component">
+              <div class="component-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10m0 0 3.5-3.5M12 13 8.5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </div>
+              <div>
+                <h3><code>Zan-hole-Setup.exe</code></h3>
+                <p>Self-contained installer: payload, service registration and Start Menu shortcuts.</p>
+              </div>
+            </article>
+          </div>
+
+          <aside class="card facts" aria-labelledby="facts-title">
+            <h3 id="facts-title">At a glance</h3>
+            <dl>
+              <div><dt>Version</dt><dd>6.156.24</dd></div>
+              <div><dt>Platform</dt><dd>Windows 10/11 x64</dd></div>
+              <div><dt>Binaries</dt><dd>4 native executables</dd></div>
+              <div><dt>Runtime</dt><dd>None bundled</dd></div>
+              <div><dt>Dashboard</dt><dd>Official Zan-hole v6</dd></div>
+              <div><dt>License</dt><dd>EUPL 1.2</dd></div>
+            </dl>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--soft" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">Everything needed to filter DNS, in one package.</h2>
+          <p>
+            Blocklists, rule matching, the dashboard and the API ship together. External tools are
+            only used for optional blocklist downloads and direct database access.
+          </p>
+        </div>
+
+        <div class="cards">
+          <article class="card feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 7.7 8 9 4.6-1.3 8-4.6 8-9V6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Filtering DNS</h3>
+            <p>UDP and TCP listeners with gravity, exact and regular-expression rules, allowlist precedence, configurable blocking modes and a TTL cache.</p>
+          </article>
+
+          <article class="card feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9h18M7 13h3M7 16h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Dashboard and API</h3>
+            <p>The official v6 AdminLTE interface at <code>/admin/</code>, plus REST endpoints for statistics, history, configuration, logs, lists, local DNS and Teleporter.</p>
+          </article>
+
+          <article class="card feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </div>
+            <h3>HTTPS</h3>
+            <p>Schannel terminates TLS inside the daemon, using a PFX certificate or an automatically generated self-signed certificate.</p>
+          </article>
+
+          <article class="card feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 6h7v5H4zM13 6h7v5h-7zM4 13h7v5H4zM13 13h7v5h-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Windows integration</h3>
+            <p><code>zanhole-FTL</code> runs as an Automatic LocalSystem service; gravity, update and flush tasks are registered with Task Scheduler.</p>
+          </article>
+
+          <article class="card feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </div>
+            <h3>Administration</h3>
+            <p>Scriptable <code>zanhole</code> commands and a native control panel for the blocking switch, service state, DNS port and upstreams.</p>
+          </article>
+
+          <article class="card feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Self-contained</h3>
+            <p>Web assets, fonts, icons and scripts are embedded. No PHP, lighttpd, Lua or Visual C++/MinGW runtime DLLs are required.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="requirements" aria-labelledby="requirements-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Requirements</p>
+          <h2 id="requirements-title">A clean Windows install is enough.</h2>
+          <p>
+            No extra stack is needed. Administrator rights are required to install the service and
+            bind port 53.
+          </p>
+        </div>
+
+        <div class="split split--wide">
+          <div class="table-card">
+            <table>
+              <caption class="visually-hidden">Minimum and recommended system requirements</caption>
+              <thead>
+                <tr><th scope="col">Item</th><th scope="col">Minimum</th><th scope="col">Recommended</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Operating system</th><td>Windows 10 x64 (1809+) or Windows 11 x64</td><td>Windows 10 22H2 or Windows 11 x64</td></tr>
+                <tr><th scope="row">Processor</th><td>x64, 2 cores</td><td>x64, 4 cores</td></tr>
+                <tr><th scope="row">Memory</th><td>512 MB system RAM</td><td>2 GB system RAM</td></tr>
+                <tr><th scope="row">Disk space</th><td>200 MB free</td><td>200 MB free</td></tr>
+                <tr><th scope="row">Network</th><td>IPv4 access to an upstream resolver</td><td>Static IPv4, two upstream resolvers</td></tr>
+                <tr><th scope="row">Privileges</th><td>Administrator to install and bind port 53</td><td>Administrator</td></tr>
+                <tr><th scope="row">Browser</th><td>Chrome/Edge 111+, Firefox 121+, Safari 16.4+</td><td>Current release</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="aside-stack">
+            <aside class="card" aria-labelledby="ports-title">
+              <h3 id="ports-title">Network ports</h3>
+              <table class="table-plain">
+                <caption class="visually-hidden">Network ports used by the port</caption>
+                <tbody>
+                  <tr><td><code>53 UDP/TCP</code></td><td>Filtering DNS</td></tr>
+                  <tr><td><code>80 TCP</code></td><td>Dashboard and API</td></tr>
+                  <tr><td><code>443 TCP</code></td><td>Dashboard and API with TLS</td></tr>
+                </tbody>
+              </table>
+              <p class="note">Allow inbound 53/tcp and 53/udp through Windows Firewall if other devices use this machine as their DNS server.</p>
+            </aside>
+
+            <aside class="card" aria-labelledby="tools-title">
+              <h3 id="tools-title">External tools</h3>
+              <p class="note"><code>curl.exe</code> downloads blocklists; <code>sqlite3.exe</code> enables the full database feature set. The installer handles missing copies.</p>
+            </aside>
+          </div>
+        </div>
+
+        <aside class="callout" aria-labelledby="scope-title">
+          <h3 id="scope-title">Current scope</h3>
+          <p>
+            Not implemented: DNSSEC validation (answers are never marked secure). Everything
+            else in the list is in place: DHCPv4 and DHCPv6 servers write dnsmasq-style leases,
+            every query is copied into <code>zanhole-FTL.db</code> and pruned after
+            <code>database.maxDBdays</code>, recent queries are also kept in a JSONL sidecar
+            sized by <code>database.maxHistory</code> (2,000 by default), TOTP two-factor sign-in
+            and app passwords are available, and every entry in a comma-separated
+            <code>webserver.port</code> list is bound.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section section--soft" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Install</p>
+          <h2 id="install-title">Installed in four steps.</h2>
+          <p>
+            The setup executable contains the payload, registers the service and prepares the data
+            directories.
+          </p>
+        </div>
+
+        <div class="split split--wide">
+          <ol class="steps">
+            <li>
+              <h3>Download and run</h3>
+              <p>
+                Download <a href="../dist/Zan-hole-Setup-6.156.24.exe">Zan-hole-Setup-6.156.24.exe</a>
+                or unpack the
+                <a href="../dist/Zan-hole-6.156.24-windows-x64.zip">portable ZIP</a>. Run the
+                installer from an elevated prompt.
+              </p>
+            </li>
+            <li>
+              <h3>Let setup configure Windows</h3>
+              <p>
+                Binaries are copied to <code>%ProgramData%\Zan-hole\bin</code>,
+                <code>zanhole-FTL</code> is registered as an Automatic service, and the scheduled
+                tasks and shortcuts are created.
+              </p>
+            </li>
+            <li>
+              <h3>Open the dashboard</h3>
+              <p>
+                Setup waits for the web interface to answer, then opens it. The dashboard is also
+                available at <code>http://localhost/admin/</code>.
+              </p>
+            </li>
+            <li>
+              <h3>Secure and connect</h3>
+              <p>
+                Set the admin password in the dashboard, then point your router or individual
+                devices at this machine's IPv4 address for DNS. Until a password is set, the
+                dashboard and API are open to the local network.
+              </p>
+            </li>
+          </ol>
+
+          <div class="aside-stack">
+            <aside class="card" aria-labelledby="unattended-title">
+              <h3 id="unattended-title">Unattended install</h3>
+              <p class="note">Quiet mode skips the completion dialog and the browser launch.</p>
+              <div class="code">
+                <div class="code-bar"><span>PowerShell</span><button class="copy" type="button">Copy</button></div>
+                <pre><code>$env:ZANHOLE_SETUP_QUIET = "1"
+.\Zan-hole-Setup-6.156.24.exe</code></pre>
+              </div>
+            </aside>
+
+            <aside class="card" aria-labelledby="paths-title">
+              <h3 id="paths-title">Installed paths</h3>
+              <table class="table-plain">
+                <caption class="visually-hidden">Installed data directories</caption>
+                <tbody>
+                  <tr><td>Config</td><td><code>%ProgramData%\Zan-hole\etc</code></td></tr>
+                  <tr><td>Logs</td><td><code>%ProgramData%\Zan-hole\logs</code></td></tr>
+                  <tr><td>Binaries</td><td><code>%ProgramData%\Zan-hole\bin</code></td></tr>
+                  <tr><td>Data</td><td><code>%ProgramData%\Zan-hole</code></td></tr>
+                </tbody>
+              </table>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="build" aria-labelledby="build-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Build from source</p>
+          <h2 id="build-title">One CMake project, MinGW or MSVC.</h2>
+          <p>
+            No third-party libraries are required. <code>libcurl</code> is used when its
+            development headers are found; otherwise the port invokes the
+            <code>curl</code> command-line tool.
+          </p>
+        </div>
+
+        <div class="code-grid">
+          <div class="code">
+            <div class="code-bar"><span>Git Bash · MinGW + Ninja</span><button class="copy" type="button">Copy</button></div>
+            <pre><code>cmake -S cpp -B cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build cpp/build --parallel
+ctest --test-dir cpp/build --output-on-failure</code></pre>
+          </div>
+          <div class="code">
+            <div class="code-bar"><span>PowerShell · Visual Studio 2022</span><button class="copy" type="button">Copy</button></div>
+            <pre><code>cmake -S cpp -B cpp/build -G "Visual Studio 17 2022"
+cmake --build cpp/build --config Release
+ctest --test-dir cpp/build -C Release --output-on-failure</code></pre>
+          </div>
+        </div>
+
+        <div class="notes-grid">
+          <div>
+            <h3>Tests</h3>
+            <p><code>ctest</code> runs <code>core</code> and <code>ftl</code>; <code>windows_service</code> requires elevation. The upstream BATS suite runs in Docker with <code>bash test/run.sh --distro debian_12</code>.</p>
+          </div>
+          <div>
+            <h3>Packaging</h3>
+            <p><code>release.sh</code> performs a clean rebuild, runs the tests and writes all four artifacts to <code>dist/</code>.</p>
+          </div>
+          <div>
+            <h3>Toolchain</h3>
+            <p>CMake 3.16+, MSVC 2022 or MinGW-w64 GCC 10+, the Windows SDK, Ninja or Visual Studio, PowerShell 5.1+ and Git Bash.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--soft" id="cli" aria-labelledby="cli-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">CLI and configuration</p>
+          <h2 id="cli-title">Scriptable, with one config file.</h2>
+          <p>Every dashboard action has a CLI equivalent, and configuration lives in a single TOML file.</p>
+        </div>
+
+        <div class="split split--wide">
+          <div class="table-card">
+            <table>
+              <caption class="visually-hidden">Common command-line operations</caption>
+              <thead>
+                <tr><th scope="col">Command</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>zanhole -g</code></td><td>Rebuild <code>gravity.db</code> from configured blocklists.</td></tr>
+                <tr><td><code>zanhole allow &lt;domain&gt;</code></td><td>Add a domain to the allowlist.</td></tr>
+                <tr><td><code>zanhole deny &lt;domain&gt;</code></td><td>Add a domain to the denylist.</td></tr>
+                <tr><td><code>zanhole api stats/summary</code></td><td>Query the local REST API.</td></tr>
+                <tr><td><code>zanhole -v</code></td><td>Show component versions.</td></tr>
+                <tr><td><code>zanhole-FTL --config webserver.port</code></td><td>Read a configuration value.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <aside class="card" aria-labelledby="config-title">
+            <h3 id="config-title">Configuration</h3>
+            <p>Settings are stored in one file:</p>
+            <p><code>%ProgramData%\Zan-hole\etc\zanhole.toml</code></p>
+            <p>Read or change a value without the dashboard:</p>
+            <p><code>zanhole-FTL --config webserver.port</code></p>
+            <p class="note">A web port change requires a service restart.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="resources" aria-labelledby="resources-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Resources</p>
+          <h2 id="resources-title">Documentation and source.</h2>
+          <p>
+            Start with the port documentation, then use the Zan-hole references for dashboard and
+            API behaviour.
+          </p>
+        </div>
+
+        <ul class="link-grid">
+          <li>
+            <a class="link-card" href="../cpp/README.md">
+              <span class="link-card-title">C++ port documentation</span>
+              <span class="link-card-body">Design, file mapping, FTL behaviour and limitations.</span>
+            </a>
+          </li>
+          <li>
+            <a class="link-card" href="../REQUIREMENTS.md">
+              <span class="link-card-title">Requirements</span>
+              <span class="link-card-body">Minimum and recommended specifications, ports and scope.</span>
+            </a>
+          </li>
+          <li>
+            <a class="link-card" href="../test/README.md">
+              <span class="link-card-title">Test suite</span>
+              <span class="link-card-body">BATS containers and the supported distribution matrix.</span>
+            </a>
+          </li>
+          <li>
+            <a class="link-card" href="https://www.chware.org/zhole/" target="_blank" rel="noopener noreferrer">
+              <span class="link-card-title">Zan-hole documentation <span class="external" aria-hidden="true">↗</span></span>
+              <span class="link-card-body">Official guides, API reference and command documentation.</span>
+            </a>
+          </li>
+          <li>
+            <a class="link-card" href="https://www.chware.org/zhole/" target="_blank" rel="noopener noreferrer">
+              <span class="link-card-title">Zan-hole FTL <span class="external" aria-hidden="true">↗</span></span>
+              <span class="link-card-body">Upstream DNS engine and API implementation.</span>
+            </a>
+          </li>
+          <li>
+            <a class="link-card" href="https://www.chware.org/zhole/" target="_blank" rel="noopener noreferrer">
+              <span class="link-card-title">Zan-hole Web <span class="external" aria-hidden="true">↗</span></span>
+              <span class="link-card-body">The official dashboard embedded in this port.</span>
+            </a>
+          </li>
+          <li>
+            <a class="link-card" href="../LICENSE">
+              <span class="link-card-title">License</span>
+              <span class="link-card-body">European Union Public Licence 1.2.</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Zan-hole for your platform — back to top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <path d="M20 13C18 6 11 3 5 5c0 6 6 10 15 8z" fill="#22c55e"/>
+              <path d="M20 13c2-7 9-10 15-8 0 6-6 10-15 8z" fill="#16a34a"/>
+              <circle cx="20" cy="24.5" r="11" fill="none" stroke="currentColor" stroke-width="7"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">Zan-hole</span>
+            <span class="brand-tag">for your platform</span>
+          </span>
+        </a>
+        <p>Network-wide ad blocking that is made for your platform.</p>
+      </div>
+
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h3>Product</h3>
+          <a href="#overview">Overview</a>
+          <a href="#features">Features</a>
+          <a href="#requirements">Requirements</a>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <a href="#install">Install</a>
+          <a href="#build">Build</a>
+          <a href="#cli">CLI and configuration</a>
+          <a href="#resources">Resources</a>
+        </div>
+        <div>
+          <h3>Project</h3>
+          <a href="../cpp/README.md">C++ port README</a>
+          <a href="../REQUIREMENTS.md">Requirements</a>
+          <a href="../test/README.md">Test suite</a>
+          <a href="../LICENSE">License</a>
+        </div>
+      </nav>
+    </div>
+
+    <div class="wrap footer-bottom">
+      <p>Copyright &copy; 2026-2027 Charles McDonald. Licensed under the EUPL 1.2.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

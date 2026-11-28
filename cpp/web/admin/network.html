@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="cache-control" content="max-age=60,private">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zan-hole {{HOSTNAME}}</title>
+    <meta name="csrf-token" content="">
+    <link rel="apple-touch-icon" href="/admin/img/favicons/apple-touch-icon.png" sizes="180x180">
+    <link rel="icon" href="/admin/img/favicons/favicon-32x32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/admin/img/favicons/favicon-16x16.png" sizes="16x16" type="image/png">
+    <link rel="manifest" href="/admin/img/favicons/manifest.json">
+    <link rel="mask-icon" href="/admin/img/favicons/safari-pinned-tab.svg" color="#b00000">
+    <link rel="shortcut icon" href="/admin/img/favicons/favicon.ico">
+    <meta name="msapplication-TileColor" content="#b00000">
+    <meta name="msapplication-TileImage" content="/admin/img/favicons/mstile-150x150.png">
+    <meta name="theme-color" content="#b00000">
+    <script src="/admin/vendor/nprogress/nprogress.min.js"></script>
+    <link rel="stylesheet" href="/admin/vendor/nprogress/nprogress.min.css">
+    <link rel="stylesheet" href="/admin/vendor/fonts/SourceSansPro/SourceSansPro.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/admin/vendor/animate/animate.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bstreeview/bstreeview.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap-select/bootstrap-select.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables/datatables.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables-buttons/datatables.buttons.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables-select/datatables.select.min.css">
+    <link rel="stylesheet" href="/admin/vendor/daterangepicker/daterangepicker.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap-toggle/bootstrap-toggle.min.css">
+    <link rel="stylesheet" href="/admin/vendor/select2/select2.min.css">
+    <link rel="stylesheet" href="/admin/vendor/adminLTE/AdminLTE.min.css">
+    <link rel="stylesheet" href="/admin/style/zan-hole.css">
+    <link rel="stylesheet" href="/admin/style/themes/default-auto.css">
+    <noscript><link rel="stylesheet" href="/admin/vendor/js-warn/js-warn.css"></noscript>
+    <script src="/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="/admin/vendor/bootstrap/js/bootstrap.min.js"></script>
+    <script src="/admin/vendor/adminLTE/adminlte.min.js"></script>
+    <script src="/admin/vendor/bootstrap-notify/bootstrap-notify.min.js"></script>
+    <script src="/admin/vendor/font-awesome/all.min.js"></script>
+    <script src="/admin/scripts/js/utils.js"></script>
+    <script src="/admin/vendor/waitMe/waitMe.min.js"></script>
+    <link rel="stylesheet" href="/admin/vendor/waitMe/waitMe.min.css">
+    <script src="/admin/scripts/js/logout.js"></script>
+    <script src="/admin/vendor/select2/select2.min.js"></script>
+    <script src="/admin/vendor/datatables/datatables.min.js"></script>
+    <script src="/admin/vendor/datatables-select/datatables.select.min.js"></script>
+    <script src="/admin/vendor/datatables-buttons/datatables.buttons.min.js"></script>
+    <script src="/admin/vendor/chartjs/chart.umd.js"></script>
+    <script src="/admin/vendor/chartjs-plugin-deferred/chartjs-plugin-deferred.min.js"></script>
+    <script src="/admin/vendor/moment/moment.min.js"></script>
+    <script src="/admin/vendor/chartjs-adapter-moment/chartjs-adapter-moment.js"></script>
+    <script src="/admin/vendor/hammer/hammer.min.js"></script>
+    <script src="/admin/vendor/chartjs-plugin-zoom/chartjs-plugin-zoom.min.js"></script>
+    <script src="/admin/vendor/bstreeview/bstreeview.min.js"></script>
+</head>
+<body class="default-auto hold-transition sidebar-mini logged-in">
+<noscript>
+    <div>
+        <input type="checkbox" id="js-hide">
+        <div class="js-warn" id="js-warn-exit"><h1>JavaScript Is Disabled</h1><p>JavaScript is required for the site to function.</p>
+            <p>To learn how to enable JavaScript click <a href="https://www.enable-javascript.com/" rel="noopener" target="_blank">here</a></p><label for="js-hide">Close</label>
+        </div>
+    </div>
+</noscript>
+<div id="enableTimer" hidden></div>
+<div class="wrapper">
+    <header class="main-header">
+        <a href="/admin/" class="logo">
+            <span class="logo-mini">P<strong>h</strong></span>
+            <span class="logo-lg">Pi-<strong>hole</strong></span>
+        </a>
+        <nav class="navbar navbar-static-top">
+            <a href="#" class="sidebar-toggle-svg" data-toggle="push-menu" role="button">
+                <i aria-hidden="true" class="fa fa-angle-double-left"></i>
+                <span class="sr-only">Toggle navigation</span>
+                <span class="warning-count hidden" id="top-warning-count"></span>
+            </a>
+            <div class="navbar-custom-menu">
+                <ul class="nav navbar-nav">
+                    <li>
+                        <p class="navbar-text"><span class="hidden-xs">hostname:</span> <code>{{HOSTNAME}}</code></p>
+                    </li>
+                    <li class="dropdown user user-menu">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><i class="fa fa-bars"></i></a>
+                        <ul class="dropdown-menu">
+                            <li class="user-header">
+                                <img class="logo-img" src="/admin/img/logo.svg" alt="Zan-hole Logo" style="border: 0" width="90" height="90">
+                                <p>Open Source Ad Blocker</p>
+                            </li>
+                            <li class="user-body" id="advanced-info" style="display:none;"></li>
+                            <li class="user-footer">
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank">
+                                    <svg class="svg-inline--fa fa-fw menu-icon" style="height: 1.25em"><use xlink:href="/admin/img/zanhole_icon.svg#zanhole-svg-logo"/></svg>
+                                    Zan-hole Website
+                                </a>
+                                <hr>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fa-regular fa-circle-question"></i> Documentation</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fab fa-discourse"></i> Zan-hole Discourse</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fab fa-github"></i> GitHub</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fa-solid fa-rocket"></i> Zan-hole Releases</a>
+                                <a class="btn-link" href="#" id="logout-button"><i class="fa-fw menu-icon fa-solid fa-arrow-right-from-bracket"></i> Log out</a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    </header>
+    <aside class="main-sidebar">
+        <section class="sidebar">
+            <div class="user-panel">
+                <div class="pull-left image">
+                    <img class="logo-img" src="/admin/img/logo.svg" alt="Zan-hole logo">
+                </div>
+                <div class="pull-left info">
+                    <p>Status</p>
+                    <span id="status"></span><br/>
+                    <span id="query_frequency"></span><br/>
+                    <span id="cpu"></span><br/>
+                    <span id="memory"></span>
+                </div>
+            </div>
+            <ul class="sidebar-menu" data-widget="tree">
+                <li class="header text-uppercase">Main</li>
+                <li class="menu-main">
+                    <a href="/admin/"><i class="fa fa-fw menu-icon fa-home"></i> <span>Dashboard</span></a>
+                </li>
+                <li class="menu-analysis">
+                    <a href="/admin/queries"><i class="fa fa-fw menu-icon fa-file-alt"></i> <span>Query Log</span></a>
+                </li>
+
+                <li class="header text-uppercase">Group Management</li>
+                <li class="menu-group">
+                    <a href="/admin/groups"><i class="fa fa-fw menu-icon fa-user-friends"></i> <span>Groups
+                        <span class="pull-right-container"><span class="label label-primary pull-right" id="num_groups" title="Number of enabled groups"></span></span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/clients"><i class="fa fa-fw menu-icon fa-laptop"></i> <span>Clients
+                        <span class="pull-right-container"><span class="label label-primary pull-right" id="num_clients" title="Number of defined clients"></span></span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/domains"><i class="fa fa-fw menu-icon fa-list"></i> <span>Domains
+                        <span class="pull-right-container">
+                            <span class="label bg-red pull-right" id="num_denied" title="Number of enabled deny rules (domains and regex)"></span>
+                            <span class="label bg-green pull-right" id="num_allowed" title="Number of enabled allow rules (domains and regex)"></span>
+                        </span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/lists"><i class="fa fa-fw menu-icon fa-shield-alt"></i> <span>Lists
+                        <span class="pull-right-container">
+                            <span class="label bg-blue pull-right" id="num_lists" title="Number of subscribed and enabled lists"></span>
+                            <span class="label bg-yellow pull-right" id="num_gravity" title="Total number of domains subscribed by your Zan-hole"></span>
+                        </span>
+                    </span></a>
+                </li>
+
+                <li class="header text-uppercase">DNS Control</li>
+                <li id="zanhole-disable" class="menu-dns treeview">
+                    <a href="#">
+                        <i class="fa fa-fw menu-icon fa-stop"></i> <span>Disable Blocking&nbsp;&nbsp;&nbsp;<span id="flip-status-disable"></span></span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li><a href="#" id="zanhole-disable-indefinitely"><i class="fa fa-fw menu-icon fa-infinity"></i> Indefinitely</a></li>
+                        <li><a href="#" id="zanhole-disable-10s"><i class="fa fa-fw menu-icon fa-clock"></i> For 10 seconds</a></li>
+                        <li><a href="#" id="zanhole-disable-30s"><i class="fa fa-fw menu-icon fa-clock"></i> For 30 seconds</a></li>
+                        <li><a href="#" id="zanhole-disable-5m"><i class="fa fa-fw menu-icon fas fa-clock"></i> For 5 minutes</a></li>
+                        <li><a href="#" id="zanhole-disable-cst" data-toggle="modal" data-target="#customDisableModal"><i class="fa fa-fw menu-icon fa-user-clock"></i> Custom time</a></li>
+                    </ul>
+                </li>
+                <li id="zanhole-enable" class="menu-dns treeview" style="display: none;">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-play"></i>
+                        <span id="enableLabel">Enable Blocking&nbsp;&nbsp;&nbsp;<span id="flip-status-enable"></span></span>
+                    </a>
+                </li>
+
+                <li class="header text-uppercase">System</li>
+                <li class="menu-system treeview">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-cogs"></i> <span>Settings</span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li class=""><a href="/admin/settings/system"><i class="fa-fw menu-icon fa-solid fa-circle-info"></i> <span>System</span></a></li>
+                        <li class=""><a href="/admin/settings/dns"><i class="fa-fw menu-icon fa-solid fa-book-atlas"></i> <span>DNS</span></a></li>
+                        <li class=""><a href="/admin/settings/dhcp"><i class="fa-fw menu-icon fa-solid fa-sitemap"></i> <span>DHCP</span></a></li>
+                        <li class=""><a href="/admin/settings/api"><i class="fa-fw menu-icon fa-solid fa-window-restore"></i> <span>Web interface / API</span></a></li>
+                        <li class=""><a href="/admin/settings/privacy"><i class="fa-fw menu-icon fa-solid fa-binoculars"></i> <span>Privacy</span></a></li>
+                        <li class=""><a href="/admin/settings/teleporter"><i class="fa-fw menu-icon fa-solid fa-file-export"></i> <span>Teleporter</span></a></li>
+                        <li class=""><a href="/admin/settings/dnsrecords"><i class="fa-fw menu-icon fa-solid fa-address-book"></i> <span>Local DNS Records</span></a></li>
+                        <li class=" settings-level-expert"><a href="/admin/settings/all"><i class="fa-fw menu-icon fa-solid fa-pen-to-square"></i> <span>All settings</span></a></li>
+                    </ul>
+                </li>
+                <li class="menu-system"><a href="/admin/hotspot"><i class="fa fa-fw menu-icon fa-solid fa-wifi"></i> <span>Hotspot</span></a></li>
+                <li class="menu-system treeview active">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-tools"></i> <span>Tools</span>
+                        <span class="warning-count hidden"></span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li class=""><a href="/admin/messages"><i class="fa fa-fw menu-icon fa-file-medical-alt"></i> <span>Zan-hole diagnosis</span><span class="pull-right-container warning-count hidden"></span></a></li>
+                        <li class="treeview ">
+                            <a href="#"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> <span>Tail log files</span><span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span></a>
+                            <ul class="treeview-menu">
+                                <li class=""><a href="/admin/taillog?file=dnsmasq"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> zanhole.log</a></li>
+                                <li><a href="/admin/taillog?file=ftl"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> FTL.log</a></li>
+                                <li><a href="/admin/taillog?file=webserver"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> webserver.log</a></li>
+                            </ul>
+                        </li>
+                        <li class=""><a href="/admin/gravity"><i class="fa fa-fw menu-icon fa-arrow-circle-down"></i> <span>Update Gravity</span></a></li>
+                        <li class=""><a href="/admin/search"><i class="fa fa-fw menu-icon fa-search"></i> <span>Search Lists</span></a></li>
+                        <li class=""><a href="/admin/interfaces"><i class="fa fa-fw menu-icon fa-wifi"></i> <span>Interfaces</span></a></li>
+                        <li class="active"><a href="/admin/network"><i class="fa fa-fw menu-icon fa-network-wired"></i> <span>Network</span></a></li>
+                    </ul>
+                </li>
+                <li class="header text-uppercase">Donate</li>
+                <li class="menu-donate"><a href="https://www.chware.org/zhole/" target="_blank"><i class="fas fa-fw menu-icon fa-donate"></i> <span>Donate</span></a></li>
+            </ul>
+        </section>
+    </aside>
+    <div class="content-wrapper">
+        <section class="content">
+<div class="row">
+    <div class="col-md-12">
+        <div class="box" id="interface-details">
+            <div class="box-header with-border">
+                <h3 class="box-title">Interface counters</h3>
+            </div>
+            <!-- /.box-header -->
+            <div class="box-body table-responsive">
+                <table id="interface-entries" class="table table-striped table-bordered" width="100%">
+                    <thead>
+                        <tr>
+                            <th data-sort="name" tabindex="0">Interface</th>
+                            <th>State</th>
+                            <th>Speed</th>
+                            <th data-sort="rx_rate" tabindex="0">RX rate</th>
+                            <th data-sort="tx_rate" tabindex="0">TX rate</th>
+                            <th>Throughput (RX/TX)</th>
+                            <th>RX bytes</th>
+                            <th>TX bytes</th>
+                            <th>RX packets</th>
+                            <th>TX packets</th>
+                            <th>RX errors</th>
+                            <th>TX errors</th>
+                        </tr>
+                    </thead>
+                    <tbody id="interface-entries-body"></tbody>
+                </table>
+            </div>
+            <!-- /.box-body -->
+        </div>
+        <!-- /.box -->
+    </div>
+</div>
+<!-- /.row -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="box" id="network-details">
+            <div class="box-header with-border">
+                <h3 class="box-title">Network overview</h3>
+            </div>
+            <!-- /.box-header -->
+            <div class="box-body">
+                <table id="network-entries" class="table table-striped table-bordered" width="100%">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>IP address (hostname)</th>
+                            <th>Hardware address</th>
+                            <th>Interface</th>
+                            <th>First seen</th>
+                            <th>Last Query</th>
+                            <th>Number of queries</th>
+                            <th>Uses Zan-hole</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tfoot>
+                        <tr>
+                            <th>ID</th>
+                            <th>IP address (hostname)</th>
+                            <th>Hardware address</th>
+                            <th>Interface</th>
+                            <th>First seen</th>
+                            <th>Last Query</th>
+                            <th>Number of queries</th>
+                            <th>Uses Zan-hole</th>
+                            <th>Action</th>
+                        </tr>
+                    </tfoot>
+                </table>
+                <label>Background color: Last query from this device seen ...</label>
+                <table width="100%">
+                    <tr class="text-center">
+                        <td class="network-recent" width="15%">just now</td>
+                        <td class="network-gradient" width="30%">... to ...</td>
+                        <td class="network-old" width="15%">24 hours ago</td>
+                        <td class="network-older" width="20%">&gt; 24 hours ago</td>
+                        <td class="network-never" width="20%">Device does not use Zan-hole</td>
+                    </tr>
+                </table>
+            </div>
+            <!-- /.box-body -->
+        </div>
+        <!-- /.box -->
+    </div>
+</div>
+<!-- /.row -->
+
+<script src="/admin/scripts/js/ip-address-sorting.js"></script>
+<script src="/admin/scripts/js/network.js"></script>
+
+        </section>
+    </div>
+    <div class="modal fade" id="customDisableModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
+        <div class="modal-dialog modal-sm" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="myModalLabel">Custom disable timeout</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group">
+                        <input id="customTimeout" class="form-control" type="number" value="60">
+                        <div class="input-group-btn" data-toggle="buttons">
+                            <label class="btn btn-default"><input id="selSec" type="radio"> Secs</label>
+                            <label id="btnMins" class="btn btn-default active"><input id="selMin" type="radio"> Mins</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" id="zanhole-disable-custom" class="btn btn-primary" data-dismiss="modal">Submit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer class="main-footer">
+        <div class="row row-centered text-center">
+            <div class="col-xs-12 col-sm-6">
+                <strong><a href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa fa-heart text-red"></i> Donate</a></strong> if you found this useful.
+                <p class="text-center" style="margin: 5px 0 0;"><small>Zan-hole. Version 6.156.24</small></p>
+            </div>
+        </div>
+        <div class="row row-centered text-center version-info">
+            <div class="col-xs-12 col-sm-12 col-md-10">
+                <ul class="list-inline" id="versions"></ul>
+                <p style="margin: 15px 0 0;" id="update-hint"></p>
+            </div>
+        </div>
+    </footer>
+</div>
+<script src="/admin/scripts/js/footer.js"></script>
+<div id="advanced-info-data" style="display: none;" data-starttime="0" data-endtime="0" data-client-ip="127.0.0.1" data-tls="false" data-xff=""></div>
+</body>
+</html>

@@ -2452,8 +2452,8 @@ void ensure_dns_fallback() {
 }  // namespace
 #endif
 
-// A fresh installation starts with the blocklist the distribution ships in the
-// default group. The subscription is recorded in gravity.db when the database
+// A fresh installation starts with the blocklists the distribution ships in the
+// default group. Each subscription is recorded in gravity.db when the database
 // can take it, and in adlists.list otherwise, which the gravity run migrates
 // into the database. Both steps are idempotent, so a repair does not add a
 // second copy.
@@ -2464,25 +2464,28 @@ void ensure_dns_fallback() {
 // already replaced the binaries, the service and the tasks with an error.
 void install_default_blocklists() {
     const std::string list_file = config_dir() + "/adlists.list";
-    switch (record_default_blocklist(list_file, cfg::gravity_db())) {
-        case DefaultBlocklist::recorded_in_database:
-            std::cout << "  " << col::tick() << " Added the default blocklist "
-                      << kDefaultBlocklistAddress << "\n";
-            break;
-        case DefaultBlocklist::recorded_in_list_file:
-            std::cout << "  " << col::info()
-                      << " The blocklist database cannot take the default subscription yet\n"
-                      << "      Recorded it in " << list_file
-                      << "; the gravity run migrates the file\n";
-            break;
-        case DefaultBlocklist::already_present:
-            break;
-        case DefaultBlocklist::could_not_record:
-            std::cout << "  " << col::cross() << " Could not record the default blocklist "
-                      << kDefaultBlocklistAddress << "\n"
-                      << "      The rest of the installation is unaffected; add it in "
-                         "Settings > Lists\n";
-            break;
+    const std::string database = cfg::gravity_db();
+    for (const char* address : kDefaultBlocklistAddresses) {
+        switch (record_default_blocklist(list_file, database, address)) {
+            case DefaultBlocklist::recorded_in_database:
+                std::cout << "  " << col::tick() << " Added the default blocklist " << address
+                          << "\n";
+                break;
+            case DefaultBlocklist::recorded_in_list_file:
+                std::cout << "  " << col::info()
+                          << " The blocklist database cannot take the default subscriptions yet\n"
+                          << "      Recorded it in " << list_file
+                          << "; the gravity run migrates the file\n";
+                break;
+            case DefaultBlocklist::already_present:
+                break;
+            case DefaultBlocklist::could_not_record:
+                std::cout << "  " << col::cross() << " Could not record the default blocklist "
+                          << address << "\n"
+                          << "      The rest of the installation is unaffected; add it in "
+                             "Settings > Lists\n";
+                break;
+        }
     }
 }
 

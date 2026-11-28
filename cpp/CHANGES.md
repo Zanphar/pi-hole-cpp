@@ -5,6 +5,29 @@ Notable changes to the Windows and C++ port, newest first. The version matches
 installed beside the binaries, so a machine carries the notes for the build it
 runs.
 
+## Unreleased
+
+### Added
+
+- A Hotspot component (`zanhole-hotspot.exe`) and a *Hotspot* page in the web
+  interface turn the computer into a Wi-Fi access point. The network name,
+  password, security, band and sign-in start are saved in
+  `%ProgramData%\Zan-hole\Hotspot\hotspot.ini`; the password is encrypted for
+  that computer with machine-scoped DPAPI and is never sent back to the browser.
+  *Apply now* restarts the hotspot with the saved values in the session of the
+  user signed in at the console.
+
+### Fixed
+
+- The Hotspot settings folder is restricted to SYSTEM and Administrators, with
+  inheritance removed, on every save by both the panel and the web interface,
+  and the settings file is written afterwards so it inherits that list. An
+  existing folder that was created without a list, or that was widened since,
+  no longer leaves `hotspot.ini` readable by other accounts; a save that cannot
+  restrict the folder fails instead of writing the password.
+- A password stored in clear text as `passphrase=` by an older build is
+  replaced by the encrypted value on the next load or save.
+
 ## 6.156.24 (2026-11-18)
 
 ### Added
@@ -29,6 +52,10 @@ runs.
 - `zanhole install` copies `LICENSE`, `README.md` and `CHANGES.md` into the
   install directory, and the distribution carries them, so a machine installed
   from a zip or an installer has the terms and the notes it runs under.
+- A fresh installation also subscribes to x-o-r-r-o's Mobile Ads list
+  (`mobile-ads.txt`, ad networks used inside Android and iOS apps) beside the
+  Pihole Adlist the distribution already shipped, and `Reset to default`
+  restores both. The POSIX installer suggests the two lists together.
 - The binaries are Authenticode-signed after each link when a certificate is
   configured, and the executables inside the distributed zips are signed as they
   are packaged. `cpp/packaging/new-signing-cert.ps1` and

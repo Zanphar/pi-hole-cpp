@@ -807,14 +807,16 @@ gravity = "$($root.Replace('\', '\\'))\\etc/gravity.db"
     Check (@($groupsAfter.groups | Where-Object { $_.name -eq $groupName }).Count -eq 0) `
         'group, client and list deleted through the API'
 
-    # Reset restores the installer's single default blocklist.
+    # Reset restores the blocklist subscriptions the installer ships.
     $resetResult = Invoke-RestMethod -Uri "$apiBase/api/lists:reset" -Method Post -TimeoutSec 5
     $listsAfterReset = Invoke-RestMethod -Uri "$apiBase/api/lists" -TimeoutSec 5
     $resetLists = @($listsAfterReset.lists)
-    Check ($resetResult.reset -eq $true -and $resetLists.Count -eq 1 -and
-        $resetLists[0].type -eq 'block' -and
-        $resetLists[0].address -eq 'https://raw.githubusercontent.com/r0xd4n3t/pihole-adblock-lists/refs/heads/main/pihole_adlists.txt') `
-        "subscribed lists reset to the default blocklist (removed $($resetResult.removed))"
+    $resetAddresses = @($resetLists | ForEach-Object { $_.address })
+    Check ($resetResult.reset -eq $true -and $resetLists.Count -eq 2 -and
+        @($resetLists | Where-Object { $_.type -eq 'block' }).Count -eq 2 -and
+        ($resetAddresses -contains 'https://raw.githubusercontent.com/r0xd4n3t/pihole-adblock-lists/refs/heads/main/pihole_adlists.txt') -and
+        ($resetAddresses -contains 'https://raw.githubusercontent.com/x-o-r-r-o/Pi-Hole-Block-Lists/refs/heads/master/mobile-ads.txt')) `
+        "subscribed lists reset to the default blocklists (removed $($resetResult.removed))"
     $listsPage = Invoke-WebRequest -Uri "$apiBase/admin/groups/lists" -UseBasicParsing -TimeoutSec 5
     Check ($listsPage.Content -match 'id="resetLists"') `
         'subscribed lists page offers resetting to default'

@@ -1,0 +1,7 @@
+#include <windows.h>
+
+// Changing the mobile hotspot and registering its sign-in task needs
+// administrator rights, so the hotspot panel asks for them when it starts
+// instead of failing halfway through an apply.  The icon and the version
+// resource are generated separately by CMake (icon.rc.in).
+1 RT_MANIFEST "hotspot.manifest"

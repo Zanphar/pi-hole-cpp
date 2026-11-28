@@ -1,0 +1,100 @@
+name: Windows firewall test
+
+on:
+  schedule:
+    # Nightly, so the elevated firewall test runs even on days without a PR.
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firewall-real:
+    name: Windows firewall integration test (elevated)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      # firewall_real creates and deletes a temporary Windows Firewall rule and
+      # exits 77 (CTest "skipped") without administrator rights.
+      - name: Confirm the runner is elevated
+        shell: pwsh
+        run: |
+          $principal = New-Object Security.Principal.WindowsPrincipal(
+            [Security.Principal.WindowsIdentity]::GetCurrent())
+          if (-not $principal.IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'The firewall test requires an elevated runner'
+          }
+
+      - name: Configure C++ build
+        run: cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build C++
+        run: cmake --build cpp/build --config Release
+
+      # CTest exits 0 when SKIP_RETURN_CODE is used, so the transcript is checked
+      # as well: a skipped firewall_real must fail this job, not pass it.
+      - name: Run the elevated firewall test
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'firewall-real-test.log'
+          $output = & ctest --test-dir cpp/build -C Release `
+            -R '^firewall_real$' --output-on-failure 2>&1
+          $code = $LASTEXITCODE
+          $output | Tee-Object -FilePath $log
+          Add-Content -LiteralPath $log -Value "Exit code: $code"
+          if ($code -ne 0) {
+            throw "firewall_real failed with exit code $code"
+          }
+          if ($output -match 'Skipped') {
+            throw 'firewall_real was skipped: the runner was not elevated'
+          }
+
+      # A crash or force-kill could leave the test's temporary rule behind with
+      # the port open, so the runner's real firewall is checked even on failure.
+      - name: Check no temporary firewall rule was left behind
+        if: always()
+        shell: pwsh
+        run: |
+          $rules = @(netsh advfirewall firewall show rule name=all |
+            Select-String -Pattern '^\s*Rule Name:\s+Zan-hole firewall test ')
+          if ($rules.Count -gt 0) {
+            $message = "The firewall test left $($rules.Count) temporary rule(s) behind"
+            if ($env:GITHUB_STEP_SUMMARY) {
+              $summary = @('## Leftover firewall test rules', '', "$message.", '',
+                'Remove them with `zanhole-FTL sweep-test-rules` from an elevated prompt.', '')
+              $summary += $rules | ForEach-Object { "- {0}" -f $_.Line.Trim() }
+              $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            }
+            $rules | ForEach-Object { Write-Output $_ }
+            throw $message
+          }
+
+      - name: Publish test log in the job summary
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'firewall-real-test.log'
+          if (-not (Test-Path -LiteralPath $log)) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY `
+              -Value 'The firewall test produced no log.'
+            exit 0
+          }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY `
+            -Value '## Windows firewall integration test'
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+          Get-Content -LiteralPath $log |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        with:
+          name: firewall-real-test-log
+          path: firewall-real-test.log
+          if-no-files-found: warn

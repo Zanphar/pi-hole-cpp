@@ -1,0 +1,108 @@
+
+  [✓] Root user check
+
+        .;;,.
+        .ccccc:,.
+         :cccclll:.      ..,,
+          :ccccclll.   ;ooodc
+           'ccll:;ll .oooodc
+             .;cll.;;looo:.
+                 .. ','.
+                .',,,,,,'.
+              .',,,,,,,,,,.
+            .',,,,,,,,,,,,....
+          ....''',,,,,,,'.......
+        .........  ....  .........
+        ..........      ..........
+        ..........      ..........
+        .........  ....  .........
+          ........,,,,,,,'......
+            ....',,,,,,,,,,,,.
+               .',,,,,,,,,'.
+                .',,,,,,'.
+                  ..'''.
+
+
+  [i] Repairing the existing installation in place
+  [✓] The configuration and the entries in gravity.db are kept
+  [i] Detected Microsoft Windows [Version 10.0.26300.9974]
+  [i] Windows detected. No dependency meta package is required.
+  [i] Skipped sqlite3.exe (already installed)
+  [i] Resetting Zan-hole core repository...[K  [✓] Reset Zan-hole core repository
+  [i] Resetting Web interface repository...[K  [✓] Reset Web interface repository
+  [i] Skipping user creation (not required on Windows)
+
+  [i] FTL Checks...
+
+  [i]Downloading and Installing FTL
+  [i] Skipped zanhole-FTL.exe (identical to the installed copy)
+  [i] Installing scripts...[K  [✓] Updated zanhole.exe
+[K  [✓] Updated zanhole-gui.exe
+[K  [✓] Installing scripts
+  [✓] Added Zan-hole Control Panel to the Start Menu
+  [✓] Added Zan-hole shortcuts to the Desktop
+  [✓] Added C:\ProgramData\Zan-hole\bin to the system PATH
+
+  [i] Installing configs...
+
+  [i] Opening the firewall for other devices...
+[K  [✓] Opened firewall ports for the local network
+  [i] man pages are not installed on Windows
+
+  [i] Installing scheduled tasks...
+[K  [✓] Installed scheduled tasks
+  [i] Using 'zanhole flush once' for log rotation on Windows
+  [i] Restarting services...
+  [i] Enabling zanhole-FTL service to start on reboot...[K  [✓] Enabling zanhole-FTL service to start on reboot
+  [i] Restarting zanhole-FTL service...[K  [✓] Restarting zanhole-FTL service
+  [i] Adding a backup resolver behind Zan-hole on Ethernet
+  [i] Adding a backup resolver behind Zan-hole on Wi-Fi
+  [i] Adding a backup resolver behind Zan-hole on Wi-Fi 2
+  [i] Adding a backup resolver behind Zan-hole on Local Area Connection* 1
+  [i] Adding a backup resolver behind Zan-hole on Local Area Connection* 2
+  [i] Adding a backup resolver behind Zan-hole on VMware Network Adapter VMnet1
+  [i] Adding a backup resolver behind Zan-hole on VMware Network Adapter VMnet8
+  [i] Adding a backup resolver behind Zan-hole on Bluetooth Network Connection
+[K  [✓] Kept a backup resolver behind Zan-hole
+[K  [✓] DNS resolution is available
+
+  [i] Deleting existing list cache...[K  [✓] Deleting existing list cache
+  [i] Neutrino emissions detected...
+
+  [i] Preparing new gravity database...[K  [✓] Preparing new gravity database
+  [i] Creating new gravity databases...[K  [✓] Creating new gravity databases
+[K  [✓] Pulling blocklist source list into range
+  [i]Using libz compression
+
+  [i] Target: https://raw.githubusercontent.com/r0xd4n3t/pihole-adblock-lists/refs/heads/main/pihole_adlists.txt
+  [i] Status: Pending...[K  [✓] Status: Retrieval successful
+  [i] List has been updated
+
+  [i] Building gravity tree...[K  [✓] Building gravity tree
+  [i] Building antigravity tree...[K  [✓] Building antigravity tree
+
+  [i] Number of gravity domains: 2290219 (2290219 unique domains)
+  [i] Number of antigravity domains: 0 (0 unique domains)
+  [i] Number of exact denied domains: 0
+  [i] Number of regex denied filters: 0
+  [i] Number of exact allowed domains: 4
+  [i] Number of regex allowed filters: 0
+
+  [i] Optimizing database...[K  [✓] Optimizing database
+  [i] Swapping databases...[K  [✓] Swapping databases
+  [✓] The old database remains available
+  [i] Cleaning up stray matter...[K  [✓] Cleaning up stray matter
+
+  [✓] Done.
+  [✓] Added the default blocklist https://raw.githubusercontent.com/r0xd4n3t/pihole-adblock-lists/refs/heads/main/pihole_adlists.txt
+
+  [i] Updating gravity...
+
+  [i] Binary summary:
+    [i] skipped  sqlite3.exe 3.54.1 (already installed)
+    [i] skipped  zanhole-FTL.exe v6.156.24-cpp (identical to the installed copy)
+    [✓] updated  zanhole.exe v6.6
+    [✓] updated  zanhole-gui.exe v6.6
+
+  [i] The install log is located at: C:\ProgramData\Zan-hole\etc/install.log
+  [✓] Update complete!

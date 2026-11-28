@@ -250,6 +250,11 @@ add_test(NAME core COMMAND zanhole_tests)
 add_library(zanhole_ftl_core STATIC
   src/ftl_engine.cpp
   src/firewall.cpp
+  # The Hotspot page uses the panel's own config module, so both sides read and
+  # write one hotspot.ini, one DPAPI form and one administrator-only folder.
+  src/folder_security.cpp
+  src/hotspot_common.cpp
+  src/hotspot_config.cpp
   src/ftl_dhcp.cpp
   src/ftl_dhcpv6.cpp
   src/ftl_history.cpp
@@ -268,8 +273,9 @@ add_executable(zanhole-FTL
 )
 target_link_libraries(zanhole-FTL PRIVATE zanhole_ftl_core)
 if(WIN32)
-  # Windows Schannel for the HTTPS web interface (no external TLS library).
-  target_link_libraries(zanhole-FTL PRIVATE secur32 crypt32)
+  # Windows Schannel for the HTTPS web interface (no external TLS library), and
+  # the session query that finds the user the hotspot is applied for.
+  target_link_libraries(zanhole-FTL PRIVATE secur32 crypt32 wtsapi32)
   zanhole_embed_icon(zanhole-FTL "zanhole-ftl.ico"
                      "Zan-hole DNS resolver and web interface" "zanhole-FTL.exe")
   target_sources(zanhole-FTL PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/resources/web_assets.rc)
@@ -284,8 +290,9 @@ add_executable(zanhole_ftl_tests tests/test_ftl.cpp src/web_admin.cpp src/ftl_ap
   src/ftl_dns.cpp)
 target_link_libraries(zanhole_ftl_tests PRIVATE zanhole_ftl_core)
 if(WIN32)
-  # The API serves its own HTTPS, so the test binary needs Schannel as well.
-  target_link_libraries(zanhole_ftl_tests PRIVATE secur32 crypt32)
+  # The API serves its own HTTPS, so the test binary needs Schannel as well, and
+  # the hotspot tests read the machine-scoped password blob.
+  target_link_libraries(zanhole_ftl_tests PRIVATE secur32 crypt32 wtsapi32)
   target_sources(zanhole_ftl_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/resources/web_assets.rc)
 endif()
 # The config-lookup regression test runs the real binary, so give it the path
@@ -488,6 +495,18 @@ if(WIN32)
     SKIP_RETURN_CODE 77
     TIMEOUT 900
     RESOURCE_LOCK machine-state)
+
+  # The Hotspot panel's own save path.  The hotspot sources are not part of
+  # zanhole_core, so this test target compiles the ones it needs directly: an
+  # existing Hotspot folder that carries a wider list must be sealed to
+  # administrators on every save, and the settings file must inherit that list.
+  add_executable(zanhole_hotspot_tests
+    tests/test_hotspot.cpp
+    src/hotspot_config.cpp
+    src/hotspot_common.cpp
+    src/folder_security.cpp)
+  target_link_libraries(zanhole_hotspot_tests PRIVATE zanhole_core crypt32 advapi32)
+  add_test(NAME hotspot COMMAND zanhole_hotspot_tests)
 
   # Native control panel: blocking toggle, service start/stop, and the DNS
   # port/upstream settings.  It elevates itself at startup because it writes

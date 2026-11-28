@@ -89,8 +89,8 @@ bool install_manpage();
 bool install_cron();
 bool install_logrotate();
 bool configure_fresh_install(bool unattended);
-// Records the shipped default blocklist, in the gravity database when it can
-// take the row and in adlists.list otherwise. It reports what happened and
+// Records the shipped default blocklists, in the gravity database when it can
+// take the rows and in adlists.list otherwise. It reports what happened and
 // never fails the installation.
 void install_default_blocklists();
 

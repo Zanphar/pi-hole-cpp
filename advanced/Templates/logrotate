@@ -1,0 +1,31 @@
+/var/log/zanhole/zanhole.log {
+    # su #
+    daily
+    create 640 zanhole zanhole
+    rotate 5
+    compress
+    delaycompress
+    notifempty
+    nomail
+    nodateext
+    postrotate
+        . /opt/zanhole/utils.sh; pid="$(getFTLPID)"; [ "${pid}" -gt 0 ] && kill -USR2 "${pid}" 2>/dev/null || true
+    endscript
+}
+
+/var/log/zanhole/FTL.log
+/var/log/zanhole/webserver.log {
+    # su #
+    weekly
+    create 640 zanhole zanhole
+    rotate 3
+    compress
+    delaycompress
+    notifempty
+    nomail
+    nodateext
+    sharedscripts
+    postrotate
+        . /opt/zanhole/utils.sh; pid="$(getFTLPID)"; [ "${pid}" -gt 0 ] && kill -USR2 "${pid}" 2>/dev/null || true
+    endscript
+}

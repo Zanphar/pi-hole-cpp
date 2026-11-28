@@ -187,6 +187,46 @@ change takes effect when `zanhole-FTL` restarts. The POSIX build has no TLS
 backend and refuses to start with an `s` port instead of silently serving plain
 HTTP.
 
+## Hotspot
+
+`zanhole-hotspot.exe` turns the computer into a Wi-Fi access point through the
+Windows mobile hotspot API, and the same settings can be edited from the
+*Hotspot* page of the web interface. The network name, password, security type,
+band and the choice to start at sign-in are stored in
+`%ProgramData%\Zan-hole\Hotspot\hotspot.ini`:
+
+```ini
+[hotspot]
+ssid=Hotspot
+passphrase_dpapi=AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA...
+security=wpa2
+band=auto
+autostart=0
+```
+
+`passphrase_dpapi` is the password encrypted with DPAPI at machine scope
+(`CryptProtectData` with `CRYPTPROTECT_LOCAL_MACHINE`), so the file is a
+complete backup of the hotspot on that computer and the password cannot be read
+from it on another one. The web interface never sends the stored password back
+to the browser; an empty password field keeps the saved value, and a new one
+must be 8 to 63 characters. A `passphrase=` line written in clear text by an
+older version is removed on the next load or save, after the password has been
+encrypted.
+
+The `Hotspot` folder holds that secret, so it is restricted to SYSTEM and the
+local Administrators group with inheritance removed. Both the panel and the web
+interface apply that list before the settings file is written, on every save.
+An existing folder that was created without a list, or that an administrator
+widened afterwards, is sealed again, and the new `hotspot.ini` inherits the
+administrator-only list rather than whatever list the folder had before. A save
+that cannot restrict the folder fails instead of writing the password.
+
+*Save settings* on the page writes the file. *Apply now* also restarts the
+hotspot with the new values in the session of the user signed in at the console,
+because the service that answers the web request runs as SYSTEM and cannot use
+their mobile hotspot API; without such a user the settings are still saved and
+the page reports why applying failed.
+
 ## Icons
 
 The CLI, control panel, FTL engine, and setup executable each embed a
@@ -307,11 +347,13 @@ unavailable.
 
 Groups, clients and subscribed lists are stored in `gravity.db` and can be
 created, edited, assigned to groups and deleted from the web interface,
-including bulk deletion. A fresh installation subscribes to the blocklist the
+including bulk deletion. A fresh installation subscribes to the blocklists the
 distribution ships with, r0xd4n3t's Pihole Adlist
 (`https://raw.githubusercontent.com/r0xd4n3t/pihole-adblock-lists/refs/heads/main/`
-`pihole_adlists.txt`), in the Default group, and `Reset to default` on the
-lists page restores it. DNS filtering honours those group assignments:
+`pihole_adlists.txt`) and x-o-r-r-o's Mobile Ads
+(`https://raw.githubusercontent.com/x-o-r-r-o/Pi-Hole-Block-Lists/refs/heads/`
+`master/mobile-ads.txt`), in the Default group, and `Reset to default` on the
+lists page restores them. DNS filtering honours those group assignments:
 rules assigned to a group only apply to clients in that group, and disabled
 groups are ignored. Local DNS records, CNAME records and Teleporter
 import/export are implemented. DHCP settings (including static leases) and

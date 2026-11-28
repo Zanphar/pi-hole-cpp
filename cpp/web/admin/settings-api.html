@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="cache-control" content="max-age=60,private">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zan-hole {{HOSTNAME}}</title>
+    <meta name="csrf-token" content="">
+    <link rel="apple-touch-icon" href="/admin/img/favicons/apple-touch-icon.png" sizes="180x180">
+    <link rel="icon" href="/admin/img/favicons/favicon-32x32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/admin/img/favicons/favicon-16x16.png" sizes="16x16" type="image/png">
+    <link rel="manifest" href="/admin/img/favicons/manifest.json">
+    <link rel="mask-icon" href="/admin/img/favicons/safari-pinned-tab.svg" color="#b00000">
+    <link rel="shortcut icon" href="/admin/img/favicons/favicon.ico">
+    <meta name="msapplication-TileColor" content="#b00000">
+    <meta name="msapplication-TileImage" content="/admin/img/favicons/mstile-150x150.png">
+    <meta name="theme-color" content="#b00000">
+    <script src="/admin/vendor/nprogress/nprogress.min.js"></script>
+    <link rel="stylesheet" href="/admin/vendor/nprogress/nprogress.min.css">
+    <link rel="stylesheet" href="/admin/vendor/fonts/SourceSansPro/SourceSansPro.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/admin/vendor/animate/animate.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bstreeview/bstreeview.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap-select/bootstrap-select.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables/datatables.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables-buttons/datatables.buttons.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables-select/datatables.select.min.css">
+    <link rel="stylesheet" href="/admin/vendor/daterangepicker/daterangepicker.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap-toggle/bootstrap-toggle.min.css">
+    <link rel="stylesheet" href="/admin/vendor/select2/select2.min.css">
+    <link rel="stylesheet" href="/admin/vendor/adminLTE/AdminLTE.min.css">
+    <link rel="stylesheet" href="/admin/style/zan-hole.css">
+    <link rel="stylesheet" href="/admin/style/themes/default-auto.css">
+    <noscript><link rel="stylesheet" href="/admin/vendor/js-warn/js-warn.css"></noscript>
+    <script src="/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="/admin/vendor/bootstrap/js/bootstrap.min.js"></script>
+    <script src="/admin/vendor/adminLTE/adminlte.min.js"></script>
+    <script src="/admin/vendor/bootstrap-notify/bootstrap-notify.min.js"></script>
+    <script src="/admin/vendor/font-awesome/all.min.js"></script>
+    <script src="/admin/scripts/js/utils.js"></script>
+    <script src="/admin/vendor/waitMe/waitMe.min.js"></script>
+    <link rel="stylesheet" href="/admin/vendor/waitMe/waitMe.min.css">
+    <script src="/admin/scripts/js/logout.js"></script>
+    <script src="/admin/vendor/select2/select2.min.js"></script>
+    <script src="/admin/vendor/datatables/datatables.min.js"></script>
+    <script src="/admin/vendor/datatables-select/datatables.select.min.js"></script>
+    <script src="/admin/vendor/datatables-buttons/datatables.buttons.min.js"></script>
+    <script src="/admin/vendor/chartjs/chart.umd.js"></script>
+    <script src="/admin/vendor/chartjs-plugin-deferred/chartjs-plugin-deferred.min.js"></script>
+    <script src="/admin/vendor/moment/moment.min.js"></script>
+    <script src="/admin/vendor/chartjs-adapter-moment/chartjs-adapter-moment.js"></script>
+    <script src="/admin/vendor/hammer/hammer.min.js"></script>
+    <script src="/admin/vendor/chartjs-plugin-zoom/chartjs-plugin-zoom.min.js"></script>
+    <script src="/admin/vendor/bstreeview/bstreeview.min.js"></script>
+</head>
+<body class="default-auto hold-transition sidebar-mini logged-in">
+<noscript>
+    <div>
+        <input type="checkbox" id="js-hide">
+        <div class="js-warn" id="js-warn-exit"><h1>JavaScript Is Disabled</h1><p>JavaScript is required for the site to function.</p>
+            <p>To learn how to enable JavaScript click <a href="https://www.enable-javascript.com/" rel="noopener" target="_blank">here</a></p><label for="js-hide">Close</label>
+        </div>
+    </div>
+</noscript>
+<div id="enableTimer" hidden></div>
+<div class="wrapper">
+    <header class="main-header">
+        <a href="/admin/" class="logo">
+            <span class="logo-mini">P<strong>h</strong></span>
+            <span class="logo-lg">Pi-<strong>hole</strong></span>
+        </a>
+        <nav class="navbar navbar-static-top">
+            <a href="#" class="sidebar-toggle-svg" data-toggle="push-menu" role="button">
+                <i aria-hidden="true" class="fa fa-angle-double-left"></i>
+                <span class="sr-only">Toggle navigation</span>
+                <span class="warning-count hidden" id="top-warning-count"></span>
+            </a>
+            <div class="navbar-custom-menu">
+                <ul class="nav navbar-nav">
+                    <li>
+                        <p class="navbar-text"><span class="hidden-xs">hostname:</span> <code>{{HOSTNAME}}</code></p>
+                    </li>
+                    <li class="dropdown user user-menu">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><i class="fa fa-bars"></i></a>
+                        <ul class="dropdown-menu">
+                            <li class="user-header">
+                                <img class="logo-img" src="/admin/img/logo.svg" alt="Zan-hole Logo" style="border: 0" width="90" height="90">
+                                <p>Open Source Ad Blocker</p>
+                            </li>
+                            <li class="user-body" id="advanced-info" style="display:none;"></li>
+                            <li class="user-footer">
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank">
+                                    <svg class="svg-inline--fa fa-fw menu-icon" style="height: 1.25em"><use xlink:href="/admin/img/zanhole_icon.svg#zanhole-svg-logo"/></svg>
+                                    Zan-hole Website
+                                </a>
+                                <hr>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fa-regular fa-circle-question"></i> Documentation</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fab fa-discourse"></i> Zan-hole Discourse</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fab fa-github"></i> GitHub</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fa-solid fa-rocket"></i> Zan-hole Releases</a>
+                                <a class="btn-link" href="#" id="logout-button"><i class="fa-fw menu-icon fa-solid fa-arrow-right-from-bracket"></i> Log out</a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    </header>
+    <aside class="main-sidebar">
+        <section class="sidebar">
+            <div class="user-panel">
+                <div class="pull-left image">
+                    <img class="logo-img" src="/admin/img/logo.svg" alt="Zan-hole logo">
+                </div>
+                <div class="pull-left info">
+                    <p>Status</p>
+                    <span id="status"></span><br/>
+                    <span id="query_frequency"></span><br/>
+                    <span id="cpu"></span><br/>
+                    <span id="memory"></span>
+                </div>
+            </div>
+            <ul class="sidebar-menu" data-widget="tree">
+                <li class="header text-uppercase">Main</li>
+                <li class="menu-main">
+                    <a href="/admin/"><i class="fa fa-fw menu-icon fa-home"></i> <span>Dashboard</span></a>
+                </li>
+                <li class="menu-analysis">
+                    <a href="/admin/queries"><i class="fa fa-fw menu-icon fa-file-alt"></i> <span>Query Log</span></a>
+                </li>
+
+                <li class="header text-uppercase">Group Management</li>
+                <li class="menu-group">
+                    <a href="/admin/groups"><i class="fa fa-fw menu-icon fa-user-friends"></i> <span>Groups
+                        <span class="pull-right-container"><span class="label label-primary pull-right" id="num_groups" title="Number of enabled groups"></span></span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/clients"><i class="fa fa-fw menu-icon fa-laptop"></i> <span>Clients
+                        <span class="pull-right-container"><span class="label label-primary pull-right" id="num_clients" title="Number of defined clients"></span></span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/domains"><i class="fa fa-fw menu-icon fa-list"></i> <span>Domains
+                        <span class="pull-right-container">
+                            <span class="label bg-red pull-right" id="num_denied" title="Number of enabled deny rules (domains and regex)"></span>
+                            <span class="label bg-green pull-right" id="num_allowed" title="Number of enabled allow rules (domains and regex)"></span>
+                        </span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/lists"><i class="fa fa-fw menu-icon fa-shield-alt"></i> <span>Lists
+                        <span class="pull-right-container">
+                            <span class="label bg-blue pull-right" id="num_lists" title="Number of subscribed and enabled lists"></span>
+                            <span class="label bg-yellow pull-right" id="num_gravity" title="Total number of domains subscribed by your Zan-hole"></span>
+                        </span>
+                    </span></a>
+                </li>
+
+                <li class="header text-uppercase">DNS Control</li>
+                <li id="zanhole-disable" class="menu-dns treeview">
+                    <a href="#">
+                        <i class="fa fa-fw menu-icon fa-stop"></i> <span>Disable Blocking&nbsp;&nbsp;&nbsp;<span id="flip-status-disable"></span></span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li><a href="#" id="zanhole-disable-indefinitely"><i class="fa fa-fw menu-icon fa-infinity"></i> Indefinitely</a></li>
+                        <li><a href="#" id="zanhole-disable-10s"><i class="fa fa-fw menu-icon fa-clock"></i> For 10 seconds</a></li>
+                        <li><a href="#" id="zanhole-disable-30s"><i class="fa fa-fw menu-icon fa-clock"></i> For 30 seconds</a></li>
+                        <li><a href="#" id="zanhole-disable-5m"><i class="fa fa-fw menu-icon fas fa-clock"></i> For 5 minutes</a></li>
+                        <li><a href="#" id="zanhole-disable-cst" data-toggle="modal" data-target="#customDisableModal"><i class="fa fa-fw menu-icon fa-user-clock"></i> Custom time</a></li>
+                    </ul>
+                </li>
+                <li id="zanhole-enable" class="menu-dns treeview" style="display: none;">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-play"></i>
+                        <span id="enableLabel">Enable Blocking&nbsp;&nbsp;&nbsp;<span id="flip-status-enable"></span></span>
+                    </a>
+                </li>
+
+                <li class="header text-uppercase">System</li>
+                <li class="menu-system treeview active">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-cogs"></i> <span>Settings</span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li class=""><a href="/admin/settings/system"><i class="fa-fw menu-icon fa-solid fa-circle-info"></i> <span>System</span></a></li>
+                        <li class=""><a href="/admin/settings/dns"><i class="fa-fw menu-icon fa-solid fa-book-atlas"></i> <span>DNS</span></a></li>
+                        <li class=""><a href="/admin/settings/dhcp"><i class="fa-fw menu-icon fa-solid fa-sitemap"></i> <span>DHCP</span></a></li>
+                        <li class="active"><a href="/admin/settings/api"><i class="fa-fw menu-icon fa-solid fa-window-restore"></i> <span>Web interface / API</span></a></li>
+                        <li class=""><a href="/admin/settings/privacy"><i class="fa-fw menu-icon fa-solid fa-binoculars"></i> <span>Privacy</span></a></li>
+                        <li class=""><a href="/admin/settings/teleporter"><i class="fa-fw menu-icon fa-solid fa-file-export"></i> <span>Teleporter</span></a></li>
+                        <li class=""><a href="/admin/settings/dnsrecords"><i class="fa-fw menu-icon fa-solid fa-address-book"></i> <span>Local DNS Records</span></a></li>
+                        <li class=" settings-level-expert"><a href="/admin/settings/all"><i class="fa-fw menu-icon fa-solid fa-pen-to-square"></i> <span>All settings</span></a></li>
+                    </ul>
+                </li>
+                <li class="menu-system"><a href="/admin/hotspot"><i class="fa fa-fw menu-icon fa-solid fa-wifi"></i> <span>Hotspot</span></a></li>
+                <li class="menu-system treeview">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-tools"></i> <span>Tools</span>
+                        <span class="warning-count hidden"></span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li class=""><a href="/admin/messages"><i class="fa fa-fw menu-icon fa-file-medical-alt"></i> <span>Zan-hole diagnosis</span><span class="pull-right-container warning-count hidden"></span></a></li>
+                        <li class="treeview ">
+                            <a href="#"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> <span>Tail log files</span><span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span></a>
+                            <ul class="treeview-menu">
+                                <li class=""><a href="/admin/taillog?file=dnsmasq"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> zanhole.log</a></li>
+                                <li><a href="/admin/taillog?file=ftl"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> FTL.log</a></li>
+                                <li><a href="/admin/taillog?file=webserver"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> webserver.log</a></li>
+                            </ul>
+                        </li>
+                        <li class=""><a href="/admin/gravity"><i class="fa fa-fw menu-icon fa-arrow-circle-down"></i> <span>Update Gravity</span></a></li>
+                        <li class=""><a href="/admin/search"><i class="fa fa-fw menu-icon fa-search"></i> <span>Search Lists</span></a></li>
+                        <li class=""><a href="/admin/interfaces"><i class="fa fa-fw menu-icon fa-wifi"></i> <span>Interfaces</span></a></li>
+                        <li class=""><a href="/admin/network"><i class="fa fa-fw menu-icon fa-network-wired"></i> <span>Network</span></a></li>
+                    </ul>
+                </li>
+                <li class="header text-uppercase">Donate</li>
+                <li class="menu-donate"><a href="https://www.chware.org/zhole/" target="_blank"><i class="fas fa-fw menu-icon fa-donate"></i> <span>Donate</span></a></li>
+            </ul>
+        </section>
+    </aside>
+    <div class="content-wrapper">
+        <section class="content">
+<div class="page-header flex-header">
+    <h1>Web Interface - API Settings</h1>
+    <div class="settings-selector"><input type="checkbox" id="expert-settings"></div>
+</div>
+<div class="row">
+    <div class="col-md-6 settings-level-basic">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="webserver.interface.theme webserver.interface.boxed">Theme settings</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div class="row form-group">
+                            <div class="col-sm-3">
+                                <label for="webserver.interface.theme">Theme:</label>
+                            </div>
+                            <div class="col-sm-9">
+                                <select id="webserver.interface.theme" data-key="webserver.interface.theme" class="form-control" placeholder="">
+                                    <option disabled selected>Loading...</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-12">
+                        <div class="row form-group">
+                            <div class="col-sm-12">
+                                <div>
+                                    <input type="checkbox" id="webserver.interface.boxed" data-key="webserver.interface.boxed">
+                                    <label for="webserver.interface.boxed"><strong>Use the boxed layout</strong></label>
+                                    <p class="help-block">The boxed layout is helpful when working on large screens because it prevents the site from stretching very wide.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 settings-level-expert">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="webserver.api.prettyJSON webserver.api.allow_destructive">Advanced Settings</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div>
+                            <input type="checkbox" id="webserver.api.prettyJSON" data-key="webserver.api.prettyJSON">
+                            <label for="webserver.api.prettyJSON"><strong>Prettify API output for human-readability</strong></label>
+                            <p class="help-block">This will make the API output more human-readable, but will increase the size of the output and make the API a bit slower.</p>
+                        </div>
+                    </div>
+                    <div class="col-lg-12">
+                        <div>
+                            <input type="checkbox" id="webserver.api.allow_destructive" data-key="webserver.api.allow_destructive">
+                            <label for="webserver.api.allow_destructive"><strong>Permit destructive actions via API</strong></label>
+                            <p class="help-block">This will allow clients to perform destructive actions via the API, such as rebooting or shutting down the system Zan-hole is running on.</p>
+                        </div>
+                    </div>
+                    <div class="col-lg-12 pt-3">
+                        <button type="button" id="button-enable-totp" class="btn btn-success hidden" data-toggle="modal" data-target="#modal-totp">Enable 2FA</button>
+                        <button type="button" id="button-disable-totp" class="btn btn-danger hidden" data-toggle="modal" data-target="#modal-totp-disable">Disable 2FA</button>
+                        <button type="button" id="button-apppw" class="btn btn-default pull-right" data-toggle="modal" data-target="#modal-apppw">Configure app password</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+        <div class="col-md-12 settings-level-expert">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="webserver.api.excludeDomains webserver.api.excludeClients">Exclusions</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Domains to be excluded from Top Domain Lists and Query Log</strong></p>
+                        <textarea class="form-control field-sizing-content" rows="4" id="webserver.api.excludeDomains" data-key="webserver.api.excludeDomains" placeholder="Enter regex domains, one per line" style="resize: vertical;"></textarea>
+                        <p class="help-block">Domains may be described by their domain name (like <code>^example\.com$</code>)</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Clients to be excluded from Top Client Lists and Query Log </strong></p>
+                        <textarea class="form-control field-sizing-content" rows="4" id="webserver.api.excludeClients" data-key="webserver.api.excludeClients" placeholder="Enter regex clients, one per line" style="resize: vertical;"></textarea>
+                        <p class="help-block">Clients may be described either by their IP addresses (IPv4 and IPv6 are supported), or hostnames (like <code>^laptop\.lan$</code>).</p>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                    <p><strong>Important</strong>:<br>Those input fields accept regex entries only.<br>Please refer to  <a href="https://www.chware.org/zhole/" rel="noopener" target="_blank">our guide</a> how to construct valid regex entries.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TODO: Why is this commented out?
+    <div class="col-md-6">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title">Query Log</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div>
+                            <input type="checkbox" name="querylog-permitted" id="querylog-permitted" checked>
+                            <label for="querylog-permitted"><strong>Show permitted domain entries</strong></label>
+                            <p class="help-block"><span class="text-red">This will show all permitted domain entries in the query log.</span></p>
+                        </div>
+                        <div>
+                            <input type="checkbox" name="querylog-blocked" id="querylog-blocked" checked>
+                            <label for="querylog-blocked"><strong>Show blocked domain entries</strong></label>
+                            <p class="help-block"><span class="text-red">This will show all blocked domain entries in the query log.</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>-->
+
+    <div class="col-md-12 settings-level-expert">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="webserver.tls.cert">Trusted certificate</h3>
+            </div>
+            <div class="box-body">
+                <div class="row form-group">
+                    <div class="col-sm-3">
+                        <label for="webserver.tls.cert">Certificate file:</label>
+                    </div>
+                    <div class="col-sm-9">
+                        <input type="text" class="form-control" id="webserver.tls.cert" data-key="webserver.tls.cert" placeholder="Leave empty to use the self-signed certificate Zan-hole generates">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-12">
+                        <p class="help-block">Path to a password-less PKCS#12 (<code>.pfx</code>) file holding a certificate and its private key, issued for this host's name by an authority your browsers trust. Browsers then open this interface without a certificate warning. Leave empty to keep using Zan-hole's self-signed certificate. Restart Zan-hole after changing this setting.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-12 settings-level-expert">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title">Currently active sessions</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <table id="APISessionsTable" class="table table-striped table-bordered nowrap" width="100%">
+                            <thead>
+                                <tr>
+                                    <td></td>
+                                    <th title="Session ID used internally by our Zan-hole">ID</th>
+                                    <th title="Session is still valid (neither expired nor closed)">Valid</th>
+                                    <th title="Connection between client and Zan-hole is end-to-end encrypted">TLS</th>
+                                    <th title="Session used application password during authentication"><i class="fas fa-robot"></i></th>
+                                    <th title="Session used CLI password during authentication"><i class="fas fa-terminal"></i></th>
+                                    <th title="Time at which the client created the session">Login at</th>
+                                    <th title="Time at which the session expires (if not prolonged)">Valid until</th>
+                                    <th title="The client that created this session (the current connection is highlighted in bold-face)">Client IP</th>
+                                    <th title="User agent of the client to ease client identifiability (if available)">User Agent</th>
+                                    <td></td>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-12 settings-level-basic save-button-container">
+        <button type="button" class="btn btn-primary save-button"><i class="fa-solid fa-fw fa-floppy-disk"></i>&nbsp;Save & Apply</button>
+    </div>
+</div>
+
+<div class="modal fade" id="modal-totp" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title">Enable two-factor authentication</h4>
+            </div>
+            <div class="modal-body">
+                <p>Use a phone app like Google Authenticator, 2FA Authenticator, FreeOTP or BitWarden, etc. to get 2FA codes when prompted during login.</p>
+                <p>1. Scan the QR code below with your app or enter the secret manually.</p>
+                <div class="text-center">
+                    <i id="qrcode-spinner" class="fas fa-spinner fa-pulse fa-5x"></i>
+                </div>
+                <div class="text-center">
+                    <canvas id="qrcode" class="qrcode" title="QR Code" hidden="true"></canvas>
+                </div>
+                <p class="text-center"><code id="totp_secret"></code></p>
+                <p>2. Enter the 2FA code from your app below to confirm that you have set up 2FA correctly.</p>
+                <div class="row">
+                    <div class="col-md-6 col-md-offset-3">
+                        <div id="totp_div" class="has-feedback has-error">
+                            <div class="pwd-field form-group">
+                                <input type="text" size="6" maxlength="6" class="form-control totp_token" id="totp_code" placeholder=""/>
+                            </div>
+                            <i class="fa-solid fa-clock-rotate-left pwd-field form-control-feedback"></i>
+                        </div>
+                    </div>
+                </div>
+                <p>IMPORTANT: If you lose your 2FA token, you will not be able to login. You will need to disable 2FA on the command line and re-enable 2FA to generate a new secret.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Close</button>
+                <button type="button" id="totp_submit" disabled="true" class="btn btn-default">Enable 2FA</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modal-apppw" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title">Configure application password</h4>
+            </div>
+            <div class="modal-body">
+                <p>After you turn on two-factor (2FA) verification and set up an
+                Authenticator app, you may run into issues if you use apps or
+                other services that don't support two-step verification. In this
+                case, you can create and use an app password to sign in.</p>
+                <p>An app password is a long, randomly generated password that
+                can be used instead of your regular password + 2FA token when
+                signing in to the API. You can revoke the app password at any
+                time. The app password can also be used when 2FA is not enabled.</p>
+                <div class="text-center">
+                    <i id="password-spinner" class="fas fa-spinner fa-pulse fa-5x"></i>
+                </div>
+                <p id="password_display" class="text-center hidden">&#x1F510;<br><strong>Your new app password is:</strong><br><code class="password_background m-5" id="password_code"></code></p>
+                <p>IMPORTANT: The app password generated here will only be shown
+                once and cannot be recovered. Make sure to store it in a safe
+                place!</p>
+                <div class="callout callout-warning" style="display: none;" id="existing_apppw_warning">
+                    <h4>Application password already configured</h4>Enabling the new app password will forcefully log out all existing applications.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="apppw_clear" class="btn btn-danger pull-left">Remove currently set app password</button>
+                <button type="button" id="apppw_submit" class="btn btn-success">Enable new app password</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/admin/vendor/bootstrap-toggle/bootstrap-toggle.min.js"></script>
+<script src="/admin/vendor/jquery-confirm/jquery.confirm.min.js"></script>
+<script src="/admin/vendor/qrious/qrious.min.js"></script>
+<script src="/admin/scripts/js/settings-api.js"></script>
+<script src="/admin/scripts/js/settings.js"></script>
+
+        </section>
+    </div>
+    <div class="modal fade" id="customDisableModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
+        <div class="modal-dialog modal-sm" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="myModalLabel">Custom disable timeout</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group">
+                        <input id="customTimeout" class="form-control" type="number" value="60">
+                        <div class="input-group-btn" data-toggle="buttons">
+                            <label class="btn btn-default"><input id="selSec" type="radio"> Secs</label>
+                            <label id="btnMins" class="btn btn-default active"><input id="selMin" type="radio"> Mins</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" id="zanhole-disable-custom" class="btn btn-primary" data-dismiss="modal">Submit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer class="main-footer">
+        <div class="row row-centered text-center">
+            <div class="col-xs-12 col-sm-6">
+                <strong><a href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa fa-heart text-red"></i> Donate</a></strong> if you found this useful.
+                <p class="text-center" style="margin: 5px 0 0;"><small>Zan-hole. Version 6.156.24</small></p>
+            </div>
+        </div>
+        <div class="row row-centered text-center version-info">
+            <div class="col-xs-12 col-sm-12 col-md-10">
+                <ul class="list-inline" id="versions"></ul>
+                <p style="margin: 15px 0 0;" id="update-hint"></p>
+            </div>
+        </div>
+    </footer>
+</div>
+<script src="/admin/scripts/js/footer.js"></script>
+<div id="advanced-info-data" style="display: none;" data-starttime="0" data-endtime="0" data-client-ip="127.0.0.1" data-tls="false" data-xff=""></div>
+</body>
+</html>

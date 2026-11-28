@@ -1,0 +1,525 @@
+name: Test Supported Distributions
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-tests:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          fetch-depth: 0 # Differential ShellCheck requires full git history
+
+      - name: Check scripts in repository are executable
+        run: |
+          IFS=$'\n';
+          for f in $(find . -name '*.sh' -o -name '*.bats'); do if [[ ! -x $f ]]; then echo "$f is not executable" && FAIL=1; fi ;done
+          unset IFS;
+          # If FAIL is 1 then we fail.
+          [[ $FAIL == 1 ]] && exit 1 || echo "Scripts are executable!"
+
+      - name: Differential ShellCheck
+        uses: redhat-plumbers-in-action/differential-shellcheck@f51c7c0d32777d00de777131d25918617a246415 #v5.5.7
+        with:
+          severity: warning
+          display-engine: sarif-fmt
+
+      - name: Secret Scanning with TruffleHog
+        uses: trufflesecurity/trufflehog@b2b0a92070f206ab7b5a1105d82a7f2f48d92341 #v3.99.0
+        with:
+          extra_args: --results=verified,unknown
+
+      - name: Spell-Checking
+        uses: codespell-project/actions-codespell@8f01853be192eb0f849a5c7d721450e7a467c579 #v2.2
+        with:
+          ignore_words_file: .codespellignore
+
+      - name: Get editorconfig-checker
+        uses: editorconfig-checker/action-editorconfig-checker@51f63319f592f97930c73d9c46184d20bd206393 #v3.0.0
+
+      - name: Run editorconfig-checker
+        run: editorconfig-checker
+
+  distro-test:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    needs: smoke-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        distro:
+          [
+            debian_12,
+            debian_13,
+            ubuntu_20,
+            ubuntu_22,
+            ubuntu_24,
+            ubuntu_26,
+            centos_9,
+            centos_10,
+            fedora_40,
+            fedora_41,
+            fedora_42,
+            fedora_43,
+            fedora_44,
+            alpine_3_21,
+            alpine_3_22,
+            alpine_3_23,
+            alpine_3_24,
+          ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      - name: Run BATS test suite for ${{ matrix.distro }}
+        run: DISTRO=${{ matrix.distro }} bash test/run.sh
+
+  windows-build:
+    name: Build Windows binaries
+    if: github.event.pull_request.draft == false
+    runs-on: windows-latest
+    needs: smoke-tests
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      - name: Configure C++ build
+        run: cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build C++
+        run: cmake --build cpp/build --config Release
+
+      # The test and installer jobs run on separate runners, so they download
+      # this build instead of each compiling it again. Only what ctest and the
+      # packaging script read is uploaded: the test registrations and the
+      # Release output. Object files, logs, project files and PDBs are dropped.
+      - name: Upload the Windows build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        with:
+          name: windows-release-build
+          path: |
+            cpp/build/CTestTestfile.cmake
+            cpp/build/Release
+            !cpp/build/Release/*.pdb
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-service-test:
+    name: Windows service integration test (elevated)
+    if: github.event.pull_request.draft == false
+    runs-on: windows-latest
+    needs: windows-build
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      # The integration test installs and controls a Windows service, which
+      # needs an elevated session. GitHub-hosted runners provide one; fail
+      # loudly instead of letting the test silently skip if that changes.
+      - name: Confirm the runner can install services
+        shell: pwsh
+        run: |
+          $principal = New-Object Security.Principal.WindowsPrincipal(
+            [Security.Principal.WindowsIdentity]::GetCurrent())
+          if (-not $principal.IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'Windows service test requires an elevated runner'
+          }
+
+      - name: Download the Windows build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+        with:
+          name: windows-release-build
+          path: cpp/build
+
+      # The artifact is pruned to the Release directory and the test
+      # registrations; make a missing binary fail here, not halfway through
+      # the tests or packaging.
+      - name: Verify the build artifact contents
+        shell: pwsh
+        run: ./cpp/tests/verify_build_artifact.ps1
+
+      # Unit tests first; the service test is invoked separately below so its
+      # output can be captured and published.
+      - name: Run C++ unit tests
+        run: ctest --test-dir cpp/build -C Release --output-on-failure -E windows_service
+
+      # firewall_real runs above; a crash or force-kill could leave its
+      # temporary rule behind with the port open.
+      - name: Check no temporary firewall rule was left behind
+        if: always()
+        shell: pwsh
+        run: |
+          $rules = @(netsh advfirewall firewall show rule name=all |
+            Select-String -Pattern '^\s*Rule Name:\s+Zan-hole firewall test ')
+          if ($rules.Count -gt 0) {
+            $rules | ForEach-Object { Write-Output $_ }
+            throw "The firewall test left $($rules.Count) temporary rule(s) behind"
+          }
+
+      # Runs directly instead of through CTest because a non-elevated runner
+      # would otherwise report the test as "Skipped" (exit code 77) while the
+      # job still passed. The output is captured so the log survives failures.
+      - name: Run elevated Windows service integration test
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'windows-service-test.log'
+          $ftl = Join-Path $PWD 'cpp/build/Release/zanhole-FTL.exe'
+          if (-not (Test-Path -LiteralPath $ftl)) {
+            throw "zanhole-FTL.exe was not built: $ftl"
+          }
+          & powershell -NoProfile -ExecutionPolicy Bypass `
+            -File cpp/tests/test_windows_service.ps1 -FtlExe $ftl 2>&1 |
+            Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Add-Content -LiteralPath $log -Value "Exit code: $code"
+          if ($code -eq 77) {
+            throw 'The Windows service integration test was skipped: the runner was not elevated'
+          }
+          if ($code -ne 0) {
+            throw "The Windows service integration test failed with exit code $code"
+          }
+
+      - name: Publish test log in the job summary
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'windows-service-test.log'
+          if (-not (Test-Path -LiteralPath $log)) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY `
+              -Value 'The Windows service integration test produced no log.'
+            exit 0
+          }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY `
+            -Value '## Windows service integration test'
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+          Get-Content -LiteralPath $log |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        with:
+          name: windows-service-test-log
+          path: windows-service-test.log
+          if-no-files-found: warn
+
+  windows-ctest-elevated:
+    name: Windows C++ test suite (elevated)
+    if: github.event.pull_request.draft == false
+    runs-on: windows-latest
+    needs: windows-build
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      # firewall_real creates and deletes a temporary Windows Firewall rule and
+      # exits 77 (CTest "skipped") without administrator rights.
+      - name: Confirm the runner is elevated
+        shell: pwsh
+        run: |
+          $principal = New-Object Security.Principal.WindowsPrincipal(
+            [Security.Principal.WindowsIdentity]::GetCurrent())
+          if (-not $principal.IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'The firewall test requires an elevated runner'
+          }
+
+      - name: Download the Windows build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+        with:
+          name: windows-release-build
+          path: cpp/build
+
+      # The artifact is pruned to the Release directory and the test
+      # registrations; make a missing binary fail here, not halfway through
+      # the tests or packaging.
+      - name: Verify the build artifact contents
+        shell: pwsh
+        run: ./cpp/tests/verify_build_artifact.ps1
+
+      # The service and installer integration tests are covered by their own
+      # jobs. CTest exits 0 when SKIP_RETURN_CODE is used, so the transcript is
+      # checked as well: a skipped firewall_real must fail this job, not pass it.
+      - name: Run the elevated Windows ctest suite
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'windows-ctest-elevated.log'
+          $output = & ctest --test-dir cpp/build -C Release `
+            --output-on-failure -E windows_service 2>&1
+          $code = $LASTEXITCODE
+          $output | Tee-Object -FilePath $log
+          Add-Content -LiteralPath $log -Value "Exit code: $code"
+          if ($code -ne 0) {
+            throw "The Windows ctest suite failed with exit code $code"
+          }
+          if ($output -match 'Skipped') {
+            throw 'firewall_real was skipped: the runner was not elevated'
+          }
+
+      - name: Check no temporary firewall rule was left behind
+        if: always()
+        shell: pwsh
+        run: |
+          $rules = @(netsh advfirewall firewall show rule name=all |
+            Select-String -Pattern '^\s*Rule Name:\s+Zan-hole firewall test ')
+          if ($rules.Count -gt 0) {
+            $rules | ForEach-Object { Write-Output $_ }
+            throw "The firewall test left $($rules.Count) temporary rule(s) behind"
+          }
+
+      - name: Publish test log in the job summary
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'windows-ctest-elevated.log'
+          if (-not (Test-Path -LiteralPath $log)) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY `
+              -Value 'The elevated Windows test run produced no log.'
+            exit 0
+          }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY `
+            -Value '## Windows C++ test suite (elevated)'
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+          Get-Content -LiteralPath $log |
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        with:
+          name: windows-ctest-elevated-log
+          path: windows-ctest-elevated.log
+          if-no-files-found: warn
+
+  windows-installer-test:
+    if: github.event.pull_request.draft == false
+    runs-on: windows-latest
+    needs: windows-build
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      # The installer writes to ProgramData, installs a service and creates an
+      # all-users Start Menu shortcut, so it needs an elevated session.
+      - name: Confirm the runner is elevated
+        shell: pwsh
+        run: |
+          $principal = New-Object Security.Principal.WindowsPrincipal(
+            [Security.Principal.WindowsIdentity]::GetCurrent())
+          if (-not $principal.IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'The Windows installer test requires an elevated runner'
+          }
+
+      - name: Download the Windows build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+        with:
+          name: windows-release-build
+          path: cpp/build
+
+      # The artifact is pruned to the Release directory and the test
+      # registrations; make a missing binary fail here, not halfway through
+      # the tests or packaging.
+      - name: Verify the build artifact contents
+        shell: pwsh
+        run: ./cpp/tests/verify_build_artifact.ps1
+
+      # The control panel also ships as a package of its own, so the packaging
+      # script is run on every pull request and its output is exercised below.
+      # It writes the main installer and the control panel package to dist/.
+      - name: Package the installers
+        shell: pwsh
+        run: |
+          $bin = Join-Path $PWD 'cpp/build/Release'
+          $stub = Join-Path $bin 'zanhole-setup-stub.exe'
+          & powershell -NoProfile -ExecutionPolicy Bypass `
+            -File cpp/packaging/package.ps1 -BinDir $bin -StubExe $stub
+          if ($LASTEXITCODE -ne 0) {
+            throw "packaging failed with exit code $LASTEXITCODE"
+          }
+          $dist = Join-Path $PWD 'dist'
+          $panelSetup = @(Get-ChildItem -LiteralPath $dist `
+            -Filter 'Zan-hole-ControlPanel-Setup-*.exe')
+          $panelZip = @(Get-ChildItem -LiteralPath $dist `
+            -Filter 'Zan-hole-ControlPanel-*-windows-x64.zip')
+          # The control panel archive matches the same wildcard as the main one,
+          # so it is excluded by name rather than by a second pattern.
+          $packageZip = @(Get-ChildItem -LiteralPath $dist `
+            -Filter 'Zan-hole-*-windows-x64.zip' |
+            Where-Object { $_.Name -notlike 'Zan-hole-ControlPanel-*' })
+          if ($panelSetup.Count -eq 0) {
+            throw 'The control panel installer was not packaged'
+          }
+          if ($panelZip.Count -eq 0) {
+            throw 'The control panel archive was not packaged'
+          }
+          if ($packageZip.Count -eq 0) {
+            throw 'The Zan-hole archive was not packaged'
+          }
+          "PANEL_SETUP=$($panelSetup[0].FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PANEL_ZIP=$($panelZip[0].FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PACKAGE_ZIP=$($packageZip[0].FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      # The zip a user unpacks by hand has to carry every binary the installer
+      # deploys, the templates the CLI reads at runtime, and the license and
+      # readme.  This is the same check the control panel archive gets below.
+      - name: Verify the package contents
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($env:PACKAGE_ZIP)
+          try {
+            $entries = @($archive.Entries |
+              ForEach-Object { $_.FullName.Replace('\', '/') })
+          }
+          finally {
+            $archive.Dispose()
+          }
+          foreach ($required in @('bin/zanhole.exe', 'bin/zanhole-FTL.exe',
+              'bin/zanhole-gui.exe', 'FILE_ID.DIZ', 'LICENSE', 'README.md')) {
+            if (-not ($entries -contains $required)) {
+              throw "The Zan-hole archive has no ${required}: $($entries -join ', ')"
+            }
+          }
+          if (@($entries | Where-Object { $_ -like 'templates/*' }).Count -eq 0) {
+            throw "The Zan-hole archive has no templates: $($entries -join ', ')"
+          }
+
+      # Install from the build tree so the GUI sits next to zanhole.exe, as it
+      # does for a normal source install.  Gravity may be skipped when sqlite3
+      # is unavailable; the deployment assertions do not depend on it.
+      - name: Install Zan-hole
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD 'cpp/build/Release/zanhole.exe'
+          if (-not (Test-Path -LiteralPath $installer)) {
+            throw "Installer was not built: $installer"
+          }
+          & $installer install --unattended
+          if ($LASTEXITCODE -ne 0) {
+            throw "zanhole install failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Verify the control panel deployment
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:ProgramData 'Zan-hole\bin'
+          $gui = Join-Path $bin 'zanhole-gui.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) `
+            'Zan-hole Control Panel.lnk'
+          if (-not (Test-Path -LiteralPath $gui)) {
+            throw "zanhole-gui.exe was not deployed to $bin"
+          }
+          if (-not (Test-Path -LiteralPath $link)) {
+            throw "Start Menu shortcut was not created: $link"
+          }
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($shortcut.TargetPath -ne $gui) {
+            throw "Shortcut target '$($shortcut.TargetPath)' does not match '$gui'"
+          }
+          if ($shortcut.WorkingDirectory -ne $bin) {
+            throw "Shortcut working directory '$($shortcut.WorkingDirectory)' does not match '$bin'"
+          }
+
+      # Run the packaged control panel installer the way a user would.  Zan-hole
+      # is installed by now, so it has to report the existing installation and
+      # refresh the panel instead of deploying blind.  ZANHOLE_SETUP_QUIET
+      # keeps the Yes/No prompt out of the run; the prompt itself needs a
+      # desktop session and is covered by the private-root test in the other
+      # Windows job.
+      - name: Exercise the packaged control panel installer
+        shell: pwsh
+        run: |
+          $env:ZANHOLE_SETUP_QUIET = '1'
+          $log = Join-Path $PWD 'control-panel-installer.log'
+          & $env:PANEL_SETUP 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $text = Get-Content -LiteralPath $log -Raw
+          if ($code -ne 0) {
+            throw "The control panel installer failed with exit code $code"
+          }
+          # A non-elevated run would relaunch itself and exit 0 without doing
+          # anything, so require the success message as well.
+          if ($text -notmatch 'The Zan-hole Control Panel is installed') {
+            throw 'The control panel installer did not complete'
+          }
+          if ($text -notmatch 'Existing Zan-hole installation detected') {
+            throw 'The control panel installer did not detect the installation'
+          }
+          $bin = Join-Path $env:ProgramData 'Zan-hole\bin'
+          $panel = Join-Path $bin 'zanhole-gui.exe'
+          if (-not (Test-Path -LiteralPath $panel)) {
+            throw "The control panel is missing: $panel"
+          }
+          $expected = (Get-FileHash -LiteralPath `
+            (Join-Path $PWD 'cpp/build/Release/zanhole-gui.exe')).Hash
+          $actual = (Get-FileHash -LiteralPath $panel).Hash
+          if ($actual -ne $expected) {
+            throw 'The packaged control panel does not match the built binary'
+          }
+          $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) `
+            'Zan-hole Control Panel.lnk'
+          if (-not (Test-Path -LiteralPath $link)) {
+            throw "The Start Menu shortcut is missing: $link"
+          }
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($shortcut.TargetPath -ne $panel) {
+            throw "Shortcut target '$($shortcut.TargetPath)' does not match '$panel'"
+          }
+          # The zip is the other half of the package: it must carry the panel and
+          # the archive description that ships with it.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($env:PANEL_ZIP)
+          try {
+            $entries = @($archive.Entries |
+              ForEach-Object { $_.FullName.Replace('\', '/') })
+          }
+          finally {
+            $archive.Dispose()
+          }
+          foreach ($required in @('bin/zanhole-gui.exe', 'FILE_ID.DIZ', 'LICENSE',
+              'README.md')) {
+            if (-not ($entries -contains $required)) {
+              throw "The control panel archive has no ${required}: $($entries -join ', ')"
+            }
+          }
+
+      - name: Uninstall Zan-hole
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD 'cpp/build/Release/zanhole.exe'
+          & $installer uninstall --yes
+          if ($LASTEXITCODE -ne 0) {
+            throw "zanhole uninstall failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Verify the control panel was removed
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:ProgramData 'Zan-hole\bin'
+          $gui = Join-Path $bin 'zanhole-gui.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) `
+            'Zan-hole Control Panel.lnk'
+          if (Test-Path -LiteralPath $gui) {
+            throw "zanhole-gui.exe was not removed from $bin"
+          }
+          if (Test-Path -LiteralPath $link) {
+            throw "Start Menu shortcut was not removed: $link"
+          }

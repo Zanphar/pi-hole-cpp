@@ -1,0 +1,1898 @@
+/* Zan-hole: A black hole for Internet advertisements
+*  (c) 2017 Pi-hole, LLC (https://pi-hole.net)
+*  Network-wide ad blocking via your own hardware.
+*
+*  This file is copyright under the latest version of the EUPL.
+*  Please see LICENSE file for your rights under this license. */
+
+/* ---------------------------------------------------------------------------
+ * Modern skin for the default light/dark themes.
+ *
+ * The server appends this stylesheet to every page when the configured theme
+ * is one of the "default-*" themes, so it always wins over AdminLTE and the
+ * theme stylesheet without touching the other themes (lcars, high contrast).
+ * ------------------------------------------------------------------------- */
+
+body {
+  --ph-bg: #eef2f9;
+  --ph-bg-glow: rgba(193, 18, 52, 0.07);
+  --ph-surface: #ffffff;
+  --ph-surface-2: #f7f9fd;
+  --ph-surface-3: #eef2f9;
+  --ph-text: #172033;
+  --ph-muted: #5f6f8a;
+  --ph-border: #e3e9f4;
+  --ph-border-strong: #cfd9e9;
+  --ph-accent: #c11234;
+  --ph-accent-2: #ff4a61;
+  --ph-accent-soft: rgba(193, 18, 52, 0.10);
+  --ph-green: #0f9d58;
+  --ph-green-2: #35c98b;
+  --ph-amber: #d98324;
+  --ph-amber-2: #f7b955;
+  --ph-blue: #2563eb;
+  --ph-blue-2: #4f8cff;
+  --ph-shadow: 0 18px 40px rgba(20, 33, 61, 0.10), 0 2px 6px rgba(20, 33, 61, 0.05);
+  --ph-shadow-sm: 0 2px 8px rgba(20, 33, 61, 0.07);
+  --ph-radius: 16px;
+  --ph-radius-sm: 10px;
+  --ph-radius-pill: 999px;
+  --ph-sidebar-bg: linear-gradient(190deg, #182036 0%, #101728 55%, #0b1120 100%);
+  --ph-sidebar-text: #aebbd4;
+  --ph-sidebar-active: rgba(255, 255, 255, 0.10);
+  --ph-header-bg: rgba(255, 255, 255, 0.82);
+  --ph-header-text: #172033;
+  --ph-input-bg: #f7f9fd;
+  --ph-chart-grid: rgba(23, 32, 51, 0.08);
+  --ph-radius-tile: 18px;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* A stored light preference wins over the operating system setting */
+  html:not([data-theme="light"]) body.default-auto {
+    --ph-bg: #070b16;
+    --ph-bg-glow: rgba(255, 74, 97, 0.10);
+    --ph-surface: #111a2c;
+    --ph-surface-2: #162034;
+    --ph-surface-3: #0d1524;
+    --ph-text: #e8eefc;
+    --ph-muted: #93a2bd;
+    --ph-border: #1e2a45;
+    --ph-border-strong: #2b3a5c;
+    --ph-accent: #ff4a61;
+    --ph-accent-2: #ff8095;
+    --ph-accent-soft: rgba(255, 74, 97, 0.14);
+    --ph-green: #35c98b;
+    --ph-green-2: #6fe0b0;
+    --ph-amber: #f7b955;
+    --ph-amber-2: #ffd58f;
+    --ph-blue: #4f8cff;
+    --ph-blue-2: #7fb0ff;
+    --ph-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.30);
+    --ph-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --ph-sidebar-bg: linear-gradient(190deg, #0e1628 0%, #0a1120 55%, #060a14 100%);
+    --ph-sidebar-text: #9aabc8;
+    --ph-sidebar-active: rgba(255, 255, 255, 0.08);
+    --ph-header-bg: rgba(11, 18, 32, 0.80);
+    --ph-header-text: #e8eefc;
+    --ph-input-bg: #0d1424;
+    --ph-chart-grid: rgba(232, 238, 252, 0.10);
+  }
+}
+
+html[data-theme="dark"] body,
+body.default-dark,
+body.default-darker {
+  --ph-bg: #070b16;
+  --ph-bg-glow: rgba(255, 74, 97, 0.10);
+  --ph-surface: #111a2c;
+  --ph-surface-2: #162034;
+  --ph-surface-3: #0d1524;
+  --ph-text: #e8eefc;
+  --ph-muted: #93a2bd;
+  --ph-border: #1e2a45;
+  --ph-border-strong: #2b3a5c;
+  --ph-accent: #ff4a61;
+  --ph-accent-2: #ff8095;
+  --ph-accent-soft: rgba(255, 74, 97, 0.14);
+  --ph-green: #35c98b;
+  --ph-green-2: #6fe0b0;
+  --ph-amber: #f7b955;
+  --ph-amber-2: #ffd58f;
+  --ph-blue: #4f8cff;
+  --ph-blue-2: #7fb0ff;
+  --ph-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.30);
+  --ph-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --ph-sidebar-bg: linear-gradient(190deg, #0e1628 0%, #0a1120 55%, #060a14 100%);
+  --ph-sidebar-text: #9aabc8;
+  --ph-sidebar-active: rgba(255, 255, 255, 0.08);
+  --ph-header-bg: rgba(11, 18, 32, 0.80);
+  --ph-header-text: #e8eefc;
+  --ph-input-bg: #0d1424;
+  --ph-chart-grid: rgba(232, 238, 252, 0.10);
+}
+
+/* ------------------------------------------------------------------ base -- */
+
+body {
+  background-color: var(--ph-bg);
+  background-image:
+    radial-gradient(1200px 620px at 8% -12%, var(--ph-bg-glow), transparent 60%),
+    radial-gradient(1000px 520px at 105% 0%, rgba(37, 99, 235, 0.06), transparent 55%);
+  background-attachment: fixed;
+  color: var(--ph-text);
+  font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: 14.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--ph-text);
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--ph-blue);
+}
+
+a:hover,
+a:focus {
+  color: var(--ph-accent);
+  text-decoration: none;
+}
+
+hr {
+  border-top-color: var(--ph-border);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ph-border-strong);
+  border-radius: var(--ph-radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ph-muted);
+  background-clip: content-box;
+}
+
+/* ------------------------------------------------------------- app shell -- */
+
+.content-wrapper {
+  background: transparent;
+}
+
+.content {
+  padding: 26px 28px 40px;
+}
+
+@media (max-width: 767px) {
+  .content {
+    padding: 16px 14px 32px;
+  }
+}
+
+/* AdminLTE gives .wrapper overflow-y: auto, which makes it the scroll
+ * container for the sticky header below: the header then scrolls away with the
+ * page instead of staying at the top. clip keeps the horizontal clipping
+ * .wrapper needs without turning it into a scroll container.
+ *
+ * default-light.css paints .wrapper #222d32 together with the sidebar. That is
+ * fine while .content-wrapper has AdminLTE's light background, but this skin
+ * makes .content-wrapper transparent, so the dark colour would show behind
+ * every card - in the light theme as well, not only after switching palettes.
+ * Use the page background here and leave .main-sidebar to the theme. */
+.wrapper {
+  overflow: clip;
+  background-color: var(--ph-bg);
+}
+
+.main-header {
+  position: sticky;
+  top: 0;
+  z-index: 1035;
+}
+
+.main-header .logo {
+  background: linear-gradient(120deg, var(--ph-accent), var(--ph-accent-2));
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: none;
+}
+
+.main-header .logo:hover,
+.main-header .logo:active {
+  background: linear-gradient(120deg, var(--ph-accent), var(--ph-accent-2));
+  filter: brightness(1.05);
+}
+
+.main-header .logo .logo-lg b,
+.main-header .logo .logo-lg strong {
+  color: #fff;
+}
+
+.main-header .navbar {
+  background: var(--ph-header-bg);
+  backdrop-filter: saturate(150%) blur(14px);
+  -webkit-backdrop-filter: saturate(150%) blur(14px);
+  border-bottom: 1px solid var(--ph-border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.main-header .navbar .nav > li > a,
+.main-header .navbar .nav > li > .navbar-text {
+  color: var(--ph-muted);
+}
+
+.main-header .navbar .nav > li > a:hover,
+.main-header .navbar .nav > li > a:focus,
+.main-header .navbar .nav .open > a {
+  background: var(--ph-accent-soft);
+  color: var(--ph-accent);
+}
+
+.main-header .navbar .navbar-text code {
+  background: var(--ph-surface-3);
+  color: var(--ph-text);
+  border-radius: var(--ph-radius-pill);
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.navbar-nav > .user-menu {
+  background: transparent !important;
+}
+
+.main-sidebar {
+  background: var(--ph-sidebar-bg);
+  box-shadow: 8px 0 30px rgba(8, 14, 28, 0.16);
+}
+
+/* The dashboard, query log and settings pages are much longer than the window,
+ * so a sidebar that scrolls with the page leaves the navigation off-screen as
+ * soon as the user scrolls. Pin it instead, and give the expanded sidebar its
+ * own scrollbar so its lower entries stay reachable on short windows. The
+ * collapsed mini sidebar keeps the default overflow so its fly-out menus are
+ * not clipped. */
+@media (min-width: 768px) {
+  .main-sidebar {
+    position: fixed;
+    top: 0;
+    height: 100%;
+  }
+
+  body:not(.sidebar-collapse) .main-sidebar {
+    overflow-y: auto;
+  }
+}
+
+.main-sidebar .sidebar {
+  padding-bottom: 18px;
+}
+
+.user-panel {
+  padding: 14px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.user-panel > .info,
+.user-panel > .info > a,
+.user-panel > .info > p {
+  color: #fff;
+}
+
+.user-panel > .info > span {
+  color: var(--ph-sidebar-text);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.sidebar-menu {
+  padding: 8px 10px;
+}
+
+.sidebar-menu > li.header {
+  color: var(--ph-sidebar-text) !important;
+  background: transparent !important;
+  padding: 16px 10px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.sidebar-menu > li > a {
+  border-left: 0 !important;
+  border-radius: var(--ph-radius-sm);
+  color: var(--ph-sidebar-text);
+  margin: 2px 0;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.sidebar-menu > li:hover > a,
+.sidebar-menu > li > a:focus {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.sidebar-menu > li.active > a {
+  background: linear-gradient(120deg, rgba(255, 74, 97, 0.28), rgba(255, 74, 97, 0.10));
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-menu > li.active > a > .menu-icon {
+  color: #ff9aab;
+}
+
+.sidebar-menu .menu-icon {
+  width: 18px;
+  text-align: center;
+  margin-right: 8px;
+  opacity: 0.95;
+}
+
+.sidebar-menu > li > .treeview-menu {
+  background: transparent !important;
+  border-radius: var(--ph-radius-sm);
+  margin: 4px 0 6px;
+  padding: 2px 0 2px 8px;
+}
+
+.treeview-menu > li > a {
+  border-radius: 8px;
+  color: var(--ph-sidebar-text);
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.treeview-menu > li > a:hover,
+.treeview-menu > li.active > a {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.sidebar-menu > li.menu-donate > a {
+  color: #ff9aab;
+}
+
+.sidebar-menu > li.menu-donate:hover > a,
+.sidebar-menu > li.menu-donate > a:focus {
+  background: rgba(255, 74, 97, 0.22);
+  border-left-color: transparent !important;
+}
+
+.navbar-nav > .user-menu > .dropdown-menu {
+  width: 260px;
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius);
+  overflow: hidden;
+  margin-top: 6px;
+  box-shadow: var(--ph-shadow);
+}
+
+.navbar-nav > .user-menu > .dropdown-menu > li.user-header {
+  background: linear-gradient(120deg, var(--ph-accent), var(--ph-accent-2)) !important;
+  color: #fff;
+}
+
+.navbar-nav > .user-menu > .dropdown-menu > .user-body {
+  background: var(--ph-surface);
+  color: var(--ph-text);
+}
+
+.navbar-nav > .user-menu > .dropdown-menu > .user-body a {
+  color: var(--ph-text);
+}
+
+.navbar-nav > .user-menu > .dropdown-menu > .user-footer {
+  background: var(--ph-surface-2);
+  border-top: 1px solid var(--ph-border);
+}
+
+.navbar-nav > .user-menu > .dropdown-menu > .user-footer a {
+  color: var(--ph-text);
+}
+
+.navbar-nav > .user-menu > .dropdown-menu > .user-footer a:hover {
+  color: var(--ph-accent) !important;
+}
+
+.main-footer {
+  background: transparent;
+  border-top: 1px solid var(--ph-border);
+  color: var(--ph-muted);
+  padding: 18px 24px;
+}
+
+.main-footer a {
+  color: var(--ph-muted);
+}
+
+.main-footer a:hover {
+  color: var(--ph-accent);
+}
+
+/* ----------------------------------------------------------- page header -- */
+
+.page-header,
+.content-header {
+  margin: 4px 0 22px;
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--ph-border);
+}
+
+.page-header h1,
+.content-header h1 {
+  margin: 0 30px 0 0;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.page-header small,
+.content-header small {
+  color: var(--ph-muted);
+}
+
+/* ------------------------------------------------------------ card/boxes -- */
+
+.box {
+  background: var(--ph-surface);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius);
+  box-shadow: var(--ph-shadow-sm);
+  overflow: hidden;
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+.box:hover {
+  box-shadow: var(--ph-shadow);
+  border-color: var(--ph-border-strong);
+}
+
+.box-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+}
+
+.box-header.with-border {
+  border-bottom-color: var(--ph-border);
+}
+
+.box-title {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--ph-text);
+}
+
+.box-header .box-title {
+  line-height: 1.5;
+}
+
+.box-body {
+  padding: 20px;
+}
+
+.box-footer {
+  background: var(--ph-surface-2);
+  border-top: 1px solid var(--ph-border);
+  padding: 14px 20px;
+}
+
+.box.box-solid,
+.box.box-primary {
+  border-top-color: var(--ph-accent);
+}
+
+.box.box-danger {
+  border-top: 3px solid #e0384f;
+}
+
+.box.box-warning {
+  border-top: 3px solid var(--ph-amber);
+}
+
+.box.box-info {
+  border-top: 3px solid var(--ph-blue);
+}
+
+.box-header > .box-tools .btn {
+  border-radius: 8px;
+}
+
+/* dashboard tiles */
+
+.small-box {
+  border-radius: var(--ph-radius-tile);
+  box-shadow: var(--ph-shadow-sm);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  overflow: hidden;
+  position: relative;
+}
+
+.small-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 120% at 100% 0%, rgba(255, 255, 255, 0.22), transparent 55%);
+  pointer-events: none;
+}
+
+.small-box:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--ph-shadow);
+}
+
+.small-box h3,
+.small-box .icon {
+  color: #fff;
+}
+
+.small-box > .inner {
+  padding: 18px 20px 12px;
+}
+
+.small-box > .inner > p {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.small-box h3,
+.small-box h3.statistic {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0 0 8px;
+  line-height: 1.05;
+}
+
+.small-box > .small-box-footer {
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.92);
+  padding: 10px 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.small-box > .small-box-footer:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.small-box .icon {
+  font-size: 84px;
+  opacity: 0.18;
+  top: 10px;
+  right: 14px;
+  transition: opacity 0.2s ease, transform 0.25s ease;
+}
+
+.small-box:hover .icon {
+  opacity: 0.26;
+  transform: rotate(-4deg) scale(1.04);
+}
+
+.small-box.bg-aqua {
+  background: linear-gradient(135deg, #2b6df6 0%, #53b2ff 100%) !important;
+}
+
+.small-box.bg-red {
+  background: linear-gradient(135deg, #c11234 0%, #ff5f6d 100%) !important;
+}
+
+.small-box.bg-yellow {
+  background: linear-gradient(135deg, #d98324 0%, #f7c04a 100%) !important;
+}
+
+.small-box.bg-green {
+  background: linear-gradient(135deg, #0f9d58 0%, #46d69f 100%) !important;
+}
+
+/* info boxes (settings overview) */
+
+.info-box {
+  background: var(--ph-surface);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius);
+  box-shadow: var(--ph-shadow-sm);
+}
+
+.info-box-icon {
+  border-radius: var(--ph-radius) 0 0 var(--ph-radius);
+}
+
+/* ---------------------------------------------------------------- tables -- */
+
+.table {
+  color: var(--ph-text);
+  margin-bottom: 0;
+}
+
+.table > thead > tr > th,
+.table > thead > tr > td {
+  border-bottom: 1px solid var(--ph-border);
+  color: var(--ph-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 12px 12px;
+  vertical-align: middle;
+}
+
+.table > tbody > tr > td,
+.table > tbody > tr > th,
+.table > tfoot > tr > td,
+.table > tfoot > tr > th {
+  border-top: 1px solid var(--ph-border);
+  padding: 12px 12px;
+  vertical-align: middle;
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) {
+  background: var(--ph-surface-2);
+}
+
+.table-hover > tbody > tr:hover,
+.table > tbody > tr:hover {
+  background: var(--ph-accent-soft);
+}
+
+.table-bordered {
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-sm);
+}
+
+.table-bordered > thead > tr > th,
+.table-bordered > tbody > tr > td {
+  border-color: var(--ph-border);
+}
+
+table.dataTable tbody td.select-checkbox::before,
+table.dataTable tbody th.select-checkbox::before {
+  border-radius: 4px;
+}
+
+.dataTables_wrapper {
+  color: var(--ph-text);
+  /* DataTables keep their own column widths, so let narrow screens scroll. */
+  overflow-x: auto;
+}
+
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  border-radius: var(--ph-radius-sm);
+  border: 1px solid var(--ph-border);
+  background: var(--ph-input-bg);
+  color: var(--ph-text);
+  padding: 6px 10px;
+  height: auto;
+}
+
+.dataTables_wrapper .dataTables_filter input:focus,
+.dataTables_wrapper .dataTables_length select:focus {
+  outline: none;
+  border-color: var(--ph-accent);
+  box-shadow: 0 0 0 3px var(--ph-accent-soft);
+}
+
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter {
+  color: var(--ph-muted);
+  font-size: 13px;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  color: var(--ph-text) !important;
+  margin: 0 2px;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+  background: var(--ph-surface-3) !important;
+  color: var(--ph-text) !important;
+  border-color: var(--ph-border) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+  background: var(--ph-accent) !important;
+  border-color: var(--ph-accent) !important;
+  color: #fff !important;
+}
+
+.dt-buttons .btn,
+.datatable-bt {
+  border-radius: 8px;
+  border: 1px solid var(--ph-border);
+  background: var(--ph-surface);
+  color: var(--ph-text);
+}
+
+.dt-buttons .btn:hover,
+.datatable-bt:hover {
+  background: var(--ph-accent);
+  border-color: var(--ph-accent);
+  color: #fff;
+}
+
+tfoot.add-new-item > tr > th {
+  background: var(--ph-surface-2);
+}
+
+td.highlight {
+  background: rgba(247, 185, 85, 0.22) !important;
+}
+
+.blocked-row td {
+  background-color: rgba(224, 56, 79, 0.10);
+}
+
+.allowed-row td {
+  background-color: rgba(15, 157, 88, 0.10);
+}
+
+/* --------------------------------------------------------------- buttons -- */
+
+.btn {
+  border-radius: var(--ph-radius-sm) !important;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  padding: 7px 14px;
+  transition: transform 0.12s ease, box-shadow 0.16s ease, background-color 0.16s ease,
+    border-color 0.16s ease, color 0.16s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus,
+.btn:active:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ph-accent-soft);
+}
+
+.btn-primary,
+.btn-primary:focus {
+  background: linear-gradient(120deg, var(--ph-accent), var(--ph-accent-2));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(193, 18, 52, 0.26);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(120deg, var(--ph-accent), var(--ph-accent-2));
+  border-color: transparent;
+  color: #fff;
+  filter: brightness(1.06);
+  box-shadow: 0 8px 20px rgba(193, 18, 52, 0.32);
+}
+
+.btn-default,
+.btn-default:focus {
+  background: var(--ph-surface);
+  border-color: var(--ph-border-strong);
+  color: var(--ph-text);
+}
+
+.btn-default:hover {
+  background: var(--ph-surface-3);
+  border-color: var(--ph-border-strong);
+  color: var(--ph-text);
+}
+
+.btn-danger,
+.btn-danger:focus {
+  background: linear-gradient(120deg, #cf2338, #ff5f6d);
+  border-color: transparent;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  filter: brightness(1.06);
+  color: #fff;
+}
+
+.btn-warning,
+.btn-warning:focus {
+  background: linear-gradient(120deg, #d98324, #f7b955);
+  border-color: transparent;
+  color: #fff;
+}
+
+.btn-warning:hover {
+  filter: brightness(1.06);
+  color: #fff;
+}
+
+.btn-success,
+.btn-success:focus {
+  background: linear-gradient(120deg, #0f9d58, #35c98b);
+  border-color: transparent;
+  color: #fff;
+}
+
+.btn-success:hover {
+  filter: brightness(1.06);
+  color: #fff;
+}
+
+.btn-info,
+.btn-info:focus {
+  background: linear-gradient(120deg, #1f5fd0, #4f8cff);
+  border-color: transparent;
+  color: #fff;
+}
+
+.btn-info:hover {
+  filter: brightness(1.06);
+  color: #fff;
+}
+
+.btn-link {
+  color: var(--ph-blue);
+  font-weight: 600;
+}
+
+.btn-lg {
+  border-radius: 12px !important;
+  padding: 12px 22px;
+  font-size: 15px;
+}
+
+.btn-sm {
+  border-radius: 8px !important;
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+
+.btn-xs {
+  border-radius: 7px !important;
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-box-tool {
+  color: var(--ph-muted);
+  background: transparent;
+  border: 0;
+}
+
+.btn-box-tool:hover {
+  color: var(--ph-accent);
+}
+
+/* ----------------------------------------------------------------- forms -- */
+
+/* The bundled themes style select.form-control at the same specificity, so the
+   class is doubled to keep these declarations ahead of them. */
+.form-control.form-control {
+  background: var(--ph-input-bg);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-sm);
+  color: var(--ph-text);
+  box-shadow: none;
+  padding: 8px 12px;
+  height: auto;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.form-control.form-control:focus {
+  background: var(--ph-surface);
+  border-color: var(--ph-accent);
+  box-shadow: 0 0 0 3px var(--ph-accent-soft);
+  color: var(--ph-text);
+}
+
+.form-control.form-control::placeholder {
+  color: var(--ph-muted);
+  opacity: 0.8;
+}
+
+.form-control.form-control[disabled],
+.form-control.form-control[readonly] {
+  background: var(--ph-surface-3);
+  color: var(--ph-muted);
+}
+
+.input-group-addon {
+  background: var(--ph-surface-2);
+  border-color: var(--ph-border);
+  color: var(--ph-muted);
+  border-radius: var(--ph-radius-sm);
+}
+
+.input-group .form-control:first-child {
+  border-top-left-radius: var(--ph-radius-sm);
+  border-bottom-left-radius: var(--ph-radius-sm);
+}
+
+.input-group .form-control:last-child {
+  border-top-right-radius: var(--ph-radius-sm);
+  border-bottom-right-radius: var(--ph-radius-sm);
+}
+
+.input-group-btn .btn {
+  border-radius: 0 !important;
+}
+
+.input-group-btn:last-child > .btn {
+  border-top-right-radius: var(--ph-radius-sm) !important;
+  border-bottom-right-radius: var(--ph-radius-sm) !important;
+}
+
+label,
+.control-label {
+  color: var(--ph-text);
+  font-weight: 600;
+}
+
+.help-block,
+.control-label small {
+  color: var(--ph-muted);
+  font-weight: 400;
+}
+
+select.form-control.form-control {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ph-muted) 50%),
+    linear-gradient(135deg, var(--ph-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) calc(50% + 1px), calc(100% - 13px) calc(50% + 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
+}
+
+textarea.form-control {
+  min-height: 84px;
+}
+
+/* bootstrap-select / select2 / toggles */
+
+.bootstrap-select > .dropdown-toggle,
+.bootstrap-select .btn-default {
+  background: var(--ph-input-bg) !important;
+  border: 1px solid var(--ph-border) !important;
+  border-radius: var(--ph-radius-sm) !important;
+  color: var(--ph-text) !important;
+}
+
+.bootstrap-select .dropdown-menu {
+  border-radius: var(--ph-radius-sm);
+  border: 1px solid var(--ph-border);
+  box-shadow: var(--ph-shadow);
+}
+
+.bootstrap-select .dropdown-menu li a {
+  color: var(--ph-text);
+}
+
+.bootstrap-select .dropdown-menu li a:hover {
+  background: var(--ph-accent-soft);
+  color: var(--ph-accent);
+}
+
+.select2-container--default .select2-selection--single,
+.select2-container--default .select2-selection--multiple {
+  background: var(--ph-input-bg);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-sm);
+  min-height: 36px;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+  color: var(--ph-text);
+  line-height: 34px;
+}
+
+.select2-dropdown {
+  background: var(--ph-surface);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-sm);
+  box-shadow: var(--ph-shadow);
+}
+
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
+  background: var(--ph-accent);
+}
+
+.toggle.btn {
+  border-radius: var(--ph-radius-pill) !important;
+}
+
+.toggle-group .btn {
+  border-radius: 0 !important;
+}
+
+/* ------------------------------------------------------------------ tabs -- */
+
+.nav-tabs,
+.nav-tabs-custom > .nav-tabs {
+  border-bottom: 1px solid var(--ph-border);
+  background: transparent;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 10px;
+}
+
+.nav-tabs > li,
+.nav-tabs-custom > .nav-tabs > li {
+  margin: 0;
+  border: 0;
+}
+
+.nav-tabs > li > a,
+.nav-tabs-custom > .nav-tabs > li > a {
+  border: 1px solid transparent !important;
+  border-radius: var(--ph-radius-pill) !important;
+  color: var(--ph-muted) !important;
+  padding: 8px 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.nav-tabs > li > a:hover,
+.nav-tabs-custom > .nav-tabs > li > a:hover {
+  background: var(--ph-surface-3) !important;
+  color: var(--ph-text) !important;
+}
+
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:hover,
+.nav-tabs > li.active > a:focus,
+.nav-tabs-custom > .nav-tabs > li.active > a {
+  background: var(--ph-accent) !important;
+  border-color: var(--ph-accent) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 16px var(--ph-accent-soft);
+}
+
+.nav-tabs-custom {
+  box-shadow: var(--ph-shadow-sm);
+  border-radius: var(--ph-radius);
+  background: var(--ph-surface);
+}
+
+.nav-tabs-custom > .tab-content {
+  background: transparent;
+  padding: 20px;
+}
+
+#advanced-settings-menu ul > li a {
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-pill);
+  color: var(--ph-text);
+  padding: 7px 16px;
+}
+
+#advanced-settings-menu ul > li.active a {
+  background: var(--ph-accent);
+  border-color: var(--ph-accent);
+  color: #fff;
+}
+
+/* -------------------------------------------------------------- dropdowns -- */
+
+.dropdown-menu {
+  background: var(--ph-surface);
+  border: 1px solid var(--ph-border);
+  border-radius: 12px;
+  box-shadow: var(--ph-shadow);
+  padding: 6px;
+}
+
+.dropdown-menu > li > a {
+  border-radius: 8px;
+  color: var(--ph-text);
+  padding: 8px 12px;
+}
+
+.dropdown-menu > li > a:hover,
+.dropdown-menu > li > a:focus {
+  background: var(--ph-accent-soft);
+  color: var(--ph-accent);
+}
+
+.dropdown-menu .divider {
+  background: var(--ph-border);
+}
+
+/* ---------------------------------------------------------------- alerts -- */
+
+.alert {
+  border: 1px solid transparent;
+  border-radius: var(--ph-radius-sm);
+  padding: 14px 16px;
+  font-weight: 500;
+}
+
+.alert-info {
+  background: rgba(37, 99, 235, 0.10);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: var(--ph-text);
+}
+
+.alert-success {
+  background: rgba(15, 157, 88, 0.10);
+  border-color: rgba(15, 157, 88, 0.26);
+  color: var(--ph-text);
+}
+
+.alert-warning {
+  background: rgba(217, 131, 36, 0.12);
+  border-color: rgba(217, 131, 36, 0.28);
+  color: var(--ph-text);
+}
+
+.alert-danger {
+  background: rgba(207, 35, 56, 0.10);
+  border-color: rgba(207, 35, 56, 0.26);
+  color: var(--ph-text);
+}
+
+.callout {
+  border-radius: var(--ph-radius-sm);
+  border: 1px solid var(--ph-border);
+  border-left-width: 4px;
+  background: var(--ph-surface-2);
+  color: var(--ph-text);
+}
+
+.callout.callout-info {
+  border-left-color: var(--ph-blue);
+}
+
+.callout.callout-success {
+  border-left-color: var(--ph-green);
+}
+
+.callout.callout-warning {
+  border-left-color: var(--ph-amber);
+}
+
+.callout.callout-danger {
+  border-left-color: #e0384f;
+}
+
+.badge,
+.label {
+  border-radius: var(--ph-radius-pill);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+}
+
+.label-primary,
+.badge {
+  background: var(--ph-blue);
+}
+
+.bg-red {
+  background: #e0384f !important;
+}
+
+.bg-green {
+  background: var(--ph-green) !important;
+}
+
+.bg-yellow {
+  background: var(--ph-amber) !important;
+}
+
+.bg-blue,
+.bg-aqua {
+  background: var(--ph-blue) !important;
+}
+
+/* ---------------------------------------------------------------- modals -- */
+
+.modal-content {
+  background: var(--ph-surface);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius);
+  box-shadow: var(--ph-shadow);
+  overflow: hidden;
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--ph-border);
+  padding: 18px 22px;
+}
+
+.modal-title {
+  font-weight: 650;
+}
+
+.modal-body {
+  padding: 20px 22px;
+  color: var(--ph-text);
+}
+
+.modal-footer {
+  border-top: 1px solid var(--ph-border);
+  padding: 14px 22px;
+  background: var(--ph-surface-2);
+}
+
+.modal-backdrop.in {
+  opacity: 0.55;
+}
+
+#apiTokenModal pre,
+pre {
+  background: var(--ph-surface-3);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-sm);
+  color: var(--ph-text);
+  padding: 12px 14px;
+}
+
+code {
+  background: var(--ph-surface-3);
+  color: var(--ph-accent);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+/* ----------------------------------------------------------- notifications -- */
+
+#alert-container .alert,
+.alert.alert-dismissible {
+  border-radius: var(--ph-radius-sm);
+  box-shadow: var(--ph-shadow-sm);
+}
+
+/* ------------------------------------------------------------------ login -- */
+
+body.login-page {
+  background-image:
+    radial-gradient(900px 500px at 12% 0%, rgba(193, 18, 52, 0.22), transparent 60%),
+    radial-gradient(800px 460px at 95% 10%, rgba(37, 99, 235, 0.18), transparent 60%),
+    linear-gradient(160deg, #0b1120 0%, #131a2b 55%, #0a0f1c 100%);
+  background-attachment: fixed;
+}
+
+.login-page .login-box {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 22px;
+}
+
+.login-page .login-box .card {
+  background: transparent;
+}
+
+.login-page .login-logo .panel-title,
+.login-page .login-logo .logo-lg {
+  color: #fff;
+  letter-spacing: 0.01em;
+}
+
+.login-page .login-box .form-control {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  height: 44px;
+}
+
+.login-page .login-box .form-control::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.login-page .login-box .form-control:focus {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--ph-accent-2);
+  box-shadow: 0 0 0 3px rgba(255, 74, 97, 0.22);
+}
+
+.login-page .input-group-btn .btn {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  height: 44px;
+}
+
+.login-page .login-box .btn-primary {
+  height: 46px;
+  font-size: 15px;
+  border-radius: 12px !important;
+}
+
+.login-page .login-box .box {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+
+.login-page .login-box .box-header,
+.login-page .login-box .box-body,
+.login-page .login-box .box-title,
+.login-page .login-box p,
+.login-page .login-box a,
+.login-page .login-box label {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.login-page .login-box pre {
+  background: rgba(0, 0, 0, 0.28);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.login-page .login-footer .btn {
+  flex: 1 1 0;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  border-radius: var(--ph-radius-sm);
+  color: #fff;
+}
+
+.login-page .login-footer .btn:hover,
+.login-page .login-footer .btn:focus {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: var(--ph-accent-2);
+  color: #fff;
+}
+
+.login-page .login-donate,
+.login-page .login-donate a,
+.login-page .login-donate small {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.login-page .login-donate a:hover {
+  color: #fff;
+}
+
+/* ------------------------------------------------------------- utilities -- */
+
+.text-muted {
+  color: var(--ph-muted) !important;
+}
+
+.text-orange {
+  color: var(--ph-amber) !important;
+}
+
+.text-red {
+  color: #e0384f !important;
+}
+
+.text-green {
+  color: var(--ph-green) !important;
+}
+
+.well,
+.pre-scrollable,
+.list-group-item {
+  background: var(--ph-surface-2);
+  border-color: var(--ph-border);
+  color: var(--ph-text);
+}
+
+.pre-scrollable {
+  border-radius: var(--ph-radius-sm);
+}
+
+.progress {
+  background: var(--ph-surface-3);
+  border-radius: var(--ph-radius-pill);
+  overflow: hidden;
+}
+
+.progress-bar {
+  background: linear-gradient(90deg, var(--ph-accent), var(--ph-accent-2));
+}
+
+.pagination > li > a,
+.pagination > li > span {
+  background: var(--ph-surface);
+  border-color: var(--ph-border);
+  color: var(--ph-text);
+  border-radius: 8px !important;
+  margin: 0 2px;
+}
+
+.pagination > .active > a,
+.pagination > .active > span {
+  background: var(--ph-accent) !important;
+  border-color: var(--ph-accent) !important;
+}
+
+#output {
+  background: var(--ph-surface-3);
+  border: 1px solid var(--ph-border);
+  border-radius: var(--ph-radius-sm);
+  color: var(--ph-text);
+  padding: 12px 14px;
+  font-size: 12.5px;
+}
+
+.overlay {
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: var(--ph-radius);
+}
+
+html[data-theme="dark"] body .overlay,
+body.default-dark .overlay,
+body.default-darker .overlay {
+  background: rgba(7, 11, 22, 0.6);
+}
+
+.save-button-container {
+  background: color-mix(in srgb, var(--ph-surface) 78%, transparent);
+  border: 1px solid var(--ph-border);
+  box-shadow: var(--ph-shadow);
+  border-radius: var(--ph-radius-pill);
+}
+
+.no-danger-area,
+.danger-area {
+  background: var(--ph-surface-2);
+  box-shadow: none;
+  border-radius: var(--ph-radius-sm);
+  padding: 12px 16px;
+}
+
+.danger-area {
+  border-left-color: #e0384f;
+  border-right-color: #e0384f;
+}
+
+.no-danger-area {
+  border-left-color: var(--ph-green);
+  border-right-color: var(--ph-green);
+}
+
+.list-status-0 {
+  color: var(--ph-muted);
+}
+
+.list-status-1 {
+  color: #74c700;
+}
+
+.list-status-3 {
+  color: var(--ph-amber);
+}
+
+.list-status-4 {
+  color: #e0384f;
+}
+
+#messagesTable pre {
+  background: var(--ph-surface-3);
+}
+
+hr.hr-small {
+  border-top-color: var(--ph-border);
+}
+
+.settings-selector .toggle {
+  filter: saturate(1.05);
+}
+
+/* Light/dark switch in the navbar, added by footer.js. The icon shows the
+   palette the click switches to. Center it over the full header height so it
+   lines up with the hostname instead of sitting at the top of the navbar. */
+.main-header .navbar-custom-menu .theme-toggle > a {
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  height: 50px;
+}
+
+.main-header .navbar-custom-menu .theme-toggle > a:focus-visible {
+  outline: 2px solid var(--ph-accent-2);
+  outline-offset: -3px;
+}
+
+/* Larger tap targets on touch devices */
+@media (hover: none) {
+  .sidebar-menu > li > a,
+  .treeview-menu > li > a {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+/* ------------------------------------------------------------- phones ----- */
+
+/* Phones get an overlay drawer instead of the column that pushes the page
+   sideways. AdminLTE slides the content 230px to the right when the menu is
+   open, which pushes most of a 390px screen out of view, so the content is
+   kept in place and dimmed instead. */
+@media (max-width: 767px) {
+  body.sidebar-open .content-wrapper,
+  body.sidebar-open .main-footer {
+    transform: none !important;
+  }
+
+  body.sidebar-open {
+    overflow: hidden;
+  }
+
+  .main-sidebar {
+    z-index: 1020;
+    width: min(86vw, 300px);
+    /* AdminLTE only translates the default 230px drawer off-screen, so a
+       wider drawer kept a rail on top of the page content. Slide it fully
+       out instead; body.sidebar-open brings it back. */
+    transform: translateX(-100%);
+  }
+
+  body.sidebar-open .main-sidebar {
+    transform: translateX(0);
+  }
+
+  /* Dim the page behind the drawer. The overlay does not take pointer events
+     so a tap on the page reaches the content, where footer.js closes the
+     drawer. */
+  body.sidebar-open::after {
+    content: "";
+    position: fixed;
+    inset: 50px 0 0;
+    z-index: 1010;
+    background: rgba(6, 11, 22, 0.48);
+    pointer-events: none;
+  }
+
+  /* Comfortable tap targets, measured at 390x800 where the menu button was
+     50x30 with an icon of no size and menu entries were 41px high. */
+  .main-header .sidebar-toggle,
+  .main-header .sidebar-toggle-svg {
+    min-width: 54px;
+    min-height: 50px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .main-header .sidebar-toggle svg,
+  .main-header .sidebar-toggle-svg svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .main-header .sidebar-toggle i,
+  .main-header .sidebar-toggle-svg i {
+    font-size: 18px;
+  }
+
+  .sidebar-menu > li > a,
+  .treeview-menu > li > a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .sidebar-menu .menu-icon {
+    margin-right: 10px;
+  }
+
+  .btn-xs {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px 9px;
+  }
+
+  .chart-legend ul {
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+
+  .chart-legend a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 6px;
+  }
+
+  .pagination > li > a,
+  .pagination > li > span,
+  .dataTables_wrapper .dataTables_paginate .paginate_button {
+    min-width: 36px;
+    min-height: 36px;
+    line-height: 1.8;
+  }
+
+  /* iOS zooms the page in when a field smaller than 16px receives focus. */
+  .form-control.form-control,
+  select.form-control.form-control,
+  textarea.form-control,
+  .dataTables_wrapper .dataTables_filter input,
+  .dataTables_wrapper .dataTables_length select,
+  .select2-search__field {
+    font-size: 16px;
+  }
+
+  /* The settings save bar is fixed to the viewport, so stretch it across the
+     screen, keep it clear of the home indicator and give the page enough
+     bottom padding to scroll past it. */
+  .save-button-container {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    padding: 0;
+    border-radius: 14px;
+  }
+
+  .save-button {
+    width: 100%;
+    margin: 10px;
+    min-height: 44px;
+  }
+
+  body:has(.save-button-container) .content {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Long host names must not widen the page. */
+  .main-header .navbar-text code {
+    display: inline-block;
+    max-width: 34vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .modal-dialog {
+    margin: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .main-header .navbar-text {
+    display: none;
+  }
+
+  .small-box h3 {
+    font-size: 28px;
+  }
+
+  .content {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+/* Adapter picker in the DNS monitoring box. Bootstrap's checkbox styles hang
+   the input 20px to the left with a negative margin, which pushes it outside
+   the box padding, so the rows are laid out here instead: the box lines up with
+   the switch above the list and the adapter name follows it. */
+.dns-monitor-adapters .checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0;
+  padding-left: 0;
+}
+
+.dns-monitor-adapters .checkbox input[type="checkbox"] {
+  position: static;
+  flex: 0 0 auto;
+  margin: 4px 0 0;
+}
+
+.dns-monitor-adapters .checkbox label {
+  min-height: 0;
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+.dns-monitor-adapters .text-muted {
+  font-size: 0.9em;
+}
+
+.dns-monitor-adapters .adapter-status {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--ph-surface-3);
+  color: var(--ph-muted);
+}
+
+.dns-monitor-adapters .adapter-status.is-connected {
+  background: rgba(116, 199, 0, 0.16);
+  color: #74c700;
+}
+
+.dns-monitor-adapters .adapter-status.is-disconnected {
+  background: rgba(224, 56, 79, 0.16);
+  color: #e0384f;
+}
+
+.dns-monitor-adapters .adapter-status.is-missing {
+  background: rgba(95, 111, 138, 0.16);
+  color: var(--ph-muted);
+}
+
+@media (max-width: 767px) {
+  .dns-monitor-adapters .checkbox {
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .dns-monitor-adapters .checkbox input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
+}
+
+/* Tools page: command output. Scrolls instead of stretching the box and wraps
+ * long lines so a phone does not end up with a horizontally scrolled page. */
+.tool-output {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  max-height: 320px;
+  overflow: auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--ph-surface-3);
+  color: var(--ph-text);
+  border: 1px solid rgba(95, 111, 138, 0.3);
+  border-radius: 8px;
+  font-size: 0.85em;
+  line-height: 1.45;
+}
+
+@media (max-width: 767px) {
+  .tool-output {
+    max-height: 240px;
+  }
+}
+
+/* Wide data tables on a phone: AdminLTE's .box hides horizontal overflow, so a
+ * table that does not fit was simply clipped with no way to see the last
+ * columns. Let the table (or the DataTables shell around it) scroll inside the
+ * card instead, including the Firewall and DHCP/API tables. */
+@media (max-width: 767px) {
+  .box-body > table,
+  .box-body > .dataTables_wrapper {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* The query log has seven columns, more than a phone can show. Keep time,
+ * status, domain and the allow/deny buttons; the type, client and reply time
+ * are still available in the row's detail panel when it is tapped open. */
+@media (max-width: 767px) {
+  #all-queries colgroup,
+  #all-queries > thead th:nth-child(3),
+  #all-queries > tbody > tr > td:nth-child(3),
+  #all-queries > thead th:nth-child(5),
+  #all-queries > tbody > tr > td:nth-child(5),
+  #all-queries > thead th:nth-child(6),
+  #all-queries > tbody > tr > td:nth-child(6),
+  #all-queries > tfoot th:nth-child(3),
+  #all-queries > tfoot th:nth-child(5),
+  #all-queries > tfoot th:nth-child(6) {
+    display: none;
+  }
+
+  /* DataTables keeps cells on one line and zan-hole.css gives the domain cell
+     a 200px minimum, which is what made the table wider than the phone. Let
+     cells wrap and drop that minimum so the remaining columns fit. */
+  #all-queries td,
+  #all-queries th {
+    white-space: normal;
+    padding: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  /* DataTables gives the columns percentage widths that leave the time column
+     too narrow once the others are hidden; size the visible ones by content. */
+  #all-queries > thead > tr > th {
+    width: auto !important;
+  }
+
+  #all-queries > tbody > tr > td:nth-of-type(1) {
+    white-space: nowrap;
+  }
+
+  #all-queries > tbody > tr > td:nth-of-type(4) {
+    min-width: 0;
+  }
+
+  #all-queries > tfoot > tr > th input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* The firewall table is small enough to unfold into cards on a phone instead of
+ * scrolling sideways: each cell carries its column name in data-label. */
+@media (max-width: 767px) {
+  #firewall-rules-table {
+    display: block;
+    width: 100%;
+    overflow-x: visible;
+  }
+  #firewall-rules-table > thead {
+    display: none;
+  }
+  #firewall-rules-table > tbody,
+  #firewall-rules-table > tbody > tr,
+  #firewall-rules-table > tbody > tr > td {
+    display: block;
+    width: 100%;
+  }
+  #firewall-rules-table > tbody > tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ph-border-strong);
+    border-radius: 6px;
+    background-color: var(--ph-surface);
+  }
+  #firewall-rules-table > tbody > tr > td {
+    padding: 0.15rem 0;
+    border: 0;
+    background-color: transparent;
+    white-space: normal;
+  }
+  #firewall-rules-table > tbody > tr > td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 5.5rem;
+    color: var(--ph-muted);
+    font-weight: 600;
+  }
+}

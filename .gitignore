@@ -1,0 +1,11 @@
+.DS_Store
+*.swp
+.idea/
+*.iml
+.vscode/
+.fleet/
+test/libs/
+dist/
+cpp/build/
+cpp/build-msvc/
+cpp/build-vs/

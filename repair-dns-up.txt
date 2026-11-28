@@ -1,0 +1,46 @@
+﻿=== start zanhole-FTL ===
+SERVICE_NAME: zanhole-FTL 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, NOT_PAUSABLE, ACCEPTS_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+        PID                : 7284
+        FLAGS              :
+=== service state ===
+SERVICE_NAME: zanhole-FTL 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, NOT_PAUSABLE, ACCEPTS_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+=== port 53 listeners ===
+LocalAddress LocalPort
+------------ ---------
+0.0.0.0             53
+=== query through Zan-hole ===
+nslookup.exe : Non-authoritative answer:
+At C:\Users\Bored\Desktop\Projects\pi-hole-cpp\cpp\build\dns-up-restore.ps1:14 char:12
++ Add-Line ((nslookup.exe example.com 127.0.0.1 2>&1 | Out-String).Trim ...
++            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Non-authoritative answer::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Server:  localhost
+Address:  127.0.0.1
+
+Name:    example.com
+Addresses:  2606:4700:10::6814:179a
+	  2606:4700:10::ac42:93f3
+	  104.20.23.154
+	  172.66.147.243
+=== zanhole processes still running ===
+Id ProcessName StartTime            
+   -- ----------- ---------            
+ 6228 zanhole     11/16/2026 2:32:38 PM
+16012 zanhole     11/16/2026 2:32:17 PM

@@ -392,18 +392,21 @@ void test_default_blocklist() {
     const std::string list_file = (dir / "adlists.list").string();
     const std::string absent = (dir / "absent.db").string();
 
-    // No database yet: the subscription goes to the file the gravity run
+    // No database yet: the subscriptions go to the file the gravity run
     // migrates, and a second run changes nothing.
-    check(record_default_blocklist(list_file, absent) ==
-              DefaultBlocklist::recorded_in_list_file,
-          "the default blocklist is recorded in adlists.list without a database");
+    for (const char* address : kDefaultBlocklistAddresses)
+        check(record_default_blocklist(list_file, absent, address) ==
+                  DefaultBlocklist::recorded_in_list_file,
+              "a shipped default blocklist is recorded in adlists.list without a database");
     const auto listed = fsx::read_file(list_file);
-    check(listed && contains(*listed, kDefaultBlocklistAddress),
-          "adlists.list carries the default blocklist address");
-    check(record_default_blocklist(list_file, absent) == DefaultBlocklist::already_present,
-          "recording the default blocklist twice changes nothing");
+    for (const char* address : kDefaultBlocklistAddresses)
+        check(listed && contains(*listed, address),
+              "adlists.list carries every shipped default blocklist address");
+    check(record_default_blocklist(list_file, absent, kMobileAdsBlocklistAddress) ==
+              DefaultBlocklist::already_present,
+          "recording the default blocklists twice changes nothing");
 
-    // A database that cannot take the row is what an interrupted gravity run
+    // A database that cannot take the rows is what an interrupted gravity run
     // leaves behind. It used to end the repair with exit 1 after everything had
     // already been installed.
     const std::string broken = (dir / "broken.db").string();
@@ -411,14 +414,16 @@ void test_default_blocklist() {
     check(broken_db.exec("CREATE TABLE sentinel (marker TEXT);"),
           "test setup: a database without the adlist table");
     fsx::remove_file(list_file);
-    check(record_default_blocklist(list_file, broken) ==
-              DefaultBlocklist::recorded_in_list_file,
-          "a database without the adlist table falls back to adlists.list");
+    for (const char* address : kDefaultBlocklistAddresses)
+        check(record_default_blocklist(list_file, broken, address) ==
+                  DefaultBlocklist::recorded_in_list_file,
+              "a database without the adlist table falls back to adlists.list");
     const auto fallback = fsx::read_file(list_file);
-    check(fallback && contains(*fallback, kDefaultBlocklistAddress),
-          "the fallback records the default blocklist address");
+    for (const char* address : kDefaultBlocklistAddresses)
+        check(fallback && contains(*fallback, address),
+              "the fallback records every default blocklist address");
 
-    // A usable database takes the row and needs no file entry.
+    // A usable database takes the rows and needs no file entry.
     const std::string usable = (dir / "usable.db").string();
     Db usable_db(usable);
     check(usable_db.exec("CREATE TABLE adlist (id INTEGER PRIMARY KEY, address TEXT, "
@@ -428,25 +433,29 @@ void test_default_blocklist() {
     check(usable_db.exec("CREATE TABLE adlist_by_group (adlist_id INTEGER, group_id INTEGER);"),
           "test setup: the adlist_by_group table exists");
     fsx::remove_file(list_file);
-    check(record_default_blocklist(list_file, usable) ==
-              DefaultBlocklist::recorded_in_database,
-          "a usable database gets the default blocklist row");
-    check(usable_db.integer("SELECT COUNT(*) FROM adlist;").value_or(0) == 1,
-          "the default blocklist is inserted once");
+    const long long expected = static_cast<long long>(kDefaultBlocklistAddresses.size());
+    for (const char* address : kDefaultBlocklistAddresses)
+        check(record_default_blocklist(list_file, usable, address) ==
+                  DefaultBlocklist::recorded_in_database,
+              "a usable database gets every default blocklist row");
+    check(usable_db.integer("SELECT COUNT(*) FROM adlist;").value_or(0) == expected,
+          "each default blocklist is inserted once");
     check(usable_db
                   .integer("SELECT COUNT(*) FROM adlist_by_group WHERE group_id = 0;")
-                  .value_or(0) == 1,
-          "the default blocklist is assigned to the default group");
-    check(record_default_blocklist(list_file, usable) == DefaultBlocklist::already_present,
+                  .value_or(0) == expected,
+          "each default blocklist is assigned to the default group");
+    check(record_default_blocklist(list_file, usable, kDefaultBlocklistAddress) ==
+              DefaultBlocklist::already_present,
           "a recorded row is not inserted twice");
     check(!fsx::exists(list_file),
-          "a database that took the row needs no adlists.list entry");
+          "a database that took the rows needs no adlists.list entry");
 
     // An unwritable adlists.list is reported, never thrown or returned as a
     // failed installation.
     const std::string blocked = (dir / "blocked.list").string();
     fsx::mkdir_p(blocked, 0755);
-    check(record_default_blocklist(blocked, absent) == DefaultBlocklist::could_not_record,
+    check(record_default_blocklist(blocked, absent, kDefaultBlocklistAddress) ==
+              DefaultBlocklist::could_not_record,
           "an unwritable adlists.list is reported without failing the install");
 
     fsx::remove_all(dir);

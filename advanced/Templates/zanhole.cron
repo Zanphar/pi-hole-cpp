@@ -1,0 +1,36 @@
+# Zan-hole: A black hole for Internet advertisements
+# (c) 2017 Pi-hole, LLC (https://pi-hole.net)
+# Network-wide ad blocking via your own hardware.
+#
+# Updates ad sources every week
+#
+# This file is copyright under the latest version of the EUPL.
+# Please see LICENSE file for your rights under this license.
+#
+#
+#
+# This file is under source-control of the Zan-hole installation and update
+# scripts, any changes made to this file will be overwritten when the software
+# is updated or re-installed. Please make any changes to the appropriate crontab
+# or other cron file snippets.
+
+# Zan-hole: Update the ad sources once a week on Sunday at a random time in the
+#          early morning. Download any updates from the adlists
+#          Squash output to log, then splat the log to stdout on error to allow for
+#          standard crontab job error handling.
+59 1    * * 7   zanhole    PATH="$PATH:/usr/sbin:/usr/local/bin/" zanhole updateGravity >/var/log/zanhole/zanhole_updateGravity.log || cat /var/log/zanhole/zanhole_updateGravity.log
+
+# Zan-hole: Flush the log daily at 00:00
+#          The flush script uses logrotate
+#          parameter "once": logrotate only once (default is twice)
+#          parameter "quiet": don't print messages
+00 00   * * *   root    PATH="$PATH:/usr/sbin:/usr/local/bin/" zanhole flush once quiet
+
+@reboot root /usr/sbin/logrotate /etc/logrotate.d/zanhole
+
+# Zan-hole: Grab remote and local version every 24 hours.
+#          Runs as the unprivileged "zanhole" user (like updateGravity above) so
+#          that root never writes into the zanhole-owned /etc/zanhole directory.
+#          See GHSA-xch2-4qxw-g5vj.
+59 17  * * *   zanhole    PATH="$PATH:/usr/sbin:/usr/local/bin/" zanhole updatechecker
+@reboot zanhole    PATH="$PATH:/usr/sbin:/usr/local/bin/" zanhole updatechecker reboot

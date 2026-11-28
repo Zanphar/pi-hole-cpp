@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="cache-control" content="max-age=60,private">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zan-hole {{HOSTNAME}}</title>
+    <meta name="csrf-token" content="">
+    <link rel="apple-touch-icon" href="/admin/img/favicons/apple-touch-icon.png" sizes="180x180">
+    <link rel="icon" href="/admin/img/favicons/favicon-32x32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/admin/img/favicons/favicon-16x16.png" sizes="16x16" type="image/png">
+    <link rel="manifest" href="/admin/img/favicons/manifest.json">
+    <link rel="mask-icon" href="/admin/img/favicons/safari-pinned-tab.svg" color="#b00000">
+    <link rel="shortcut icon" href="/admin/img/favicons/favicon.ico">
+    <meta name="msapplication-TileColor" content="#b00000">
+    <meta name="msapplication-TileImage" content="/admin/img/favicons/mstile-150x150.png">
+    <meta name="theme-color" content="#b00000">
+    <script src="/admin/vendor/nprogress/nprogress.min.js"></script>
+    <link rel="stylesheet" href="/admin/vendor/nprogress/nprogress.min.css">
+    <link rel="stylesheet" href="/admin/vendor/fonts/SourceSansPro/SourceSansPro.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/admin/vendor/animate/animate.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bstreeview/bstreeview.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap-select/bootstrap-select.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables/datatables.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables-buttons/datatables.buttons.min.css">
+    <link rel="stylesheet" href="/admin/vendor/datatables-select/datatables.select.min.css">
+    <link rel="stylesheet" href="/admin/vendor/daterangepicker/daterangepicker.min.css">
+    <link rel="stylesheet" href="/admin/vendor/bootstrap-toggle/bootstrap-toggle.min.css">
+    <link rel="stylesheet" href="/admin/vendor/select2/select2.min.css">
+    <link rel="stylesheet" href="/admin/vendor/adminLTE/AdminLTE.min.css">
+    <link rel="stylesheet" href="/admin/style/zan-hole.css">
+    <link rel="stylesheet" href="/admin/style/themes/default-auto.css">
+    <noscript><link rel="stylesheet" href="/admin/vendor/js-warn/js-warn.css"></noscript>
+    <script src="/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="/admin/vendor/bootstrap/js/bootstrap.min.js"></script>
+    <script src="/admin/vendor/adminLTE/adminlte.min.js"></script>
+    <script src="/admin/vendor/bootstrap-notify/bootstrap-notify.min.js"></script>
+    <script src="/admin/vendor/font-awesome/all.min.js"></script>
+    <script src="/admin/scripts/js/utils.js"></script>
+    <script src="/admin/vendor/waitMe/waitMe.min.js"></script>
+    <link rel="stylesheet" href="/admin/vendor/waitMe/waitMe.min.css">
+    <script src="/admin/scripts/js/logout.js"></script>
+    <script src="/admin/vendor/select2/select2.min.js"></script>
+    <script src="/admin/vendor/datatables/datatables.min.js"></script>
+    <script src="/admin/vendor/datatables-select/datatables.select.min.js"></script>
+    <script src="/admin/vendor/datatables-buttons/datatables.buttons.min.js"></script>
+    <script src="/admin/vendor/chartjs/chart.umd.js"></script>
+    <script src="/admin/vendor/chartjs-plugin-deferred/chartjs-plugin-deferred.min.js"></script>
+    <script src="/admin/vendor/moment/moment.min.js"></script>
+    <script src="/admin/vendor/chartjs-adapter-moment/chartjs-adapter-moment.js"></script>
+    <script src="/admin/vendor/hammer/hammer.min.js"></script>
+    <script src="/admin/vendor/chartjs-plugin-zoom/chartjs-plugin-zoom.min.js"></script>
+    <script src="/admin/vendor/bstreeview/bstreeview.min.js"></script>
+</head>
+<body class="default-auto hold-transition sidebar-mini logged-in">
+<noscript>
+    <div>
+        <input type="checkbox" id="js-hide">
+        <div class="js-warn" id="js-warn-exit"><h1>JavaScript Is Disabled</h1><p>JavaScript is required for the site to function.</p>
+            <p>To learn how to enable JavaScript click <a href="https://www.enable-javascript.com/" rel="noopener" target="_blank">here</a></p><label for="js-hide">Close</label>
+        </div>
+    </div>
+</noscript>
+<div id="enableTimer" hidden></div>
+<div class="wrapper">
+    <header class="main-header">
+        <a href="/admin/" class="logo">
+            <span class="logo-mini">P<strong>h</strong></span>
+            <span class="logo-lg">Pi-<strong>hole</strong></span>
+        </a>
+        <nav class="navbar navbar-static-top">
+            <a href="#" class="sidebar-toggle-svg" data-toggle="push-menu" role="button">
+                <i aria-hidden="true" class="fa fa-angle-double-left"></i>
+                <span class="sr-only">Toggle navigation</span>
+                <span class="warning-count hidden" id="top-warning-count"></span>
+            </a>
+            <div class="navbar-custom-menu">
+                <ul class="nav navbar-nav">
+                    <li>
+                        <p class="navbar-text"><span class="hidden-xs">hostname:</span> <code>{{HOSTNAME}}</code></p>
+                    </li>
+                    <li class="dropdown user user-menu">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><i class="fa fa-bars"></i></a>
+                        <ul class="dropdown-menu">
+                            <li class="user-header">
+                                <img class="logo-img" src="/admin/img/logo.svg" alt="Zan-hole Logo" style="border: 0" width="90" height="90">
+                                <p>Open Source Ad Blocker</p>
+                            </li>
+                            <li class="user-body" id="advanced-info" style="display:none;"></li>
+                            <li class="user-footer">
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank">
+                                    <svg class="svg-inline--fa fa-fw menu-icon" style="height: 1.25em"><use xlink:href="/admin/img/zanhole_icon.svg#zanhole-svg-logo"/></svg>
+                                    Zan-hole Website
+                                </a>
+                                <hr>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fa-regular fa-circle-question"></i> Documentation</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fab fa-discourse"></i> Zan-hole Discourse</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fab fa-github"></i> GitHub</a>
+                                <a class="btn-link" href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa-fw menu-icon fa-solid fa-rocket"></i> Zan-hole Releases</a>
+                                <a class="btn-link" href="#" id="logout-button"><i class="fa-fw menu-icon fa-solid fa-arrow-right-from-bracket"></i> Log out</a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    </header>
+    <aside class="main-sidebar">
+        <section class="sidebar">
+            <div class="user-panel">
+                <div class="pull-left image">
+                    <img class="logo-img" src="/admin/img/logo.svg" alt="Zan-hole logo">
+                </div>
+                <div class="pull-left info">
+                    <p>Status</p>
+                    <span id="status"></span><br/>
+                    <span id="query_frequency"></span><br/>
+                    <span id="cpu"></span><br/>
+                    <span id="memory"></span>
+                </div>
+            </div>
+            <ul class="sidebar-menu" data-widget="tree">
+                <li class="header text-uppercase">Main</li>
+                <li class="menu-main">
+                    <a href="/admin/"><i class="fa fa-fw menu-icon fa-home"></i> <span>Dashboard</span></a>
+                </li>
+                <li class="menu-analysis">
+                    <a href="/admin/queries"><i class="fa fa-fw menu-icon fa-file-alt"></i> <span>Query Log</span></a>
+                </li>
+
+                <li class="header text-uppercase">Group Management</li>
+                <li class="menu-group">
+                    <a href="/admin/groups"><i class="fa fa-fw menu-icon fa-user-friends"></i> <span>Groups
+                        <span class="pull-right-container"><span class="label label-primary pull-right" id="num_groups" title="Number of enabled groups"></span></span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/clients"><i class="fa fa-fw menu-icon fa-laptop"></i> <span>Clients
+                        <span class="pull-right-container"><span class="label label-primary pull-right" id="num_clients" title="Number of defined clients"></span></span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/domains"><i class="fa fa-fw menu-icon fa-list"></i> <span>Domains
+                        <span class="pull-right-container">
+                            <span class="label bg-red pull-right" id="num_denied" title="Number of enabled deny rules (domains and regex)"></span>
+                            <span class="label bg-green pull-right" id="num_allowed" title="Number of enabled allow rules (domains and regex)"></span>
+                        </span>
+                    </span></a>
+                </li>
+                <li class="menu-group">
+                    <a href="/admin/groups/lists"><i class="fa fa-fw menu-icon fa-shield-alt"></i> <span>Lists
+                        <span class="pull-right-container">
+                            <span class="label bg-blue pull-right" id="num_lists" title="Number of subscribed and enabled lists"></span>
+                            <span class="label bg-yellow pull-right" id="num_gravity" title="Total number of domains subscribed by your Zan-hole"></span>
+                        </span>
+                    </span></a>
+                </li>
+
+                <li class="header text-uppercase">DNS Control</li>
+                <li id="zanhole-disable" class="menu-dns treeview">
+                    <a href="#">
+                        <i class="fa fa-fw menu-icon fa-stop"></i> <span>Disable Blocking&nbsp;&nbsp;&nbsp;<span id="flip-status-disable"></span></span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li><a href="#" id="zanhole-disable-indefinitely"><i class="fa fa-fw menu-icon fa-infinity"></i> Indefinitely</a></li>
+                        <li><a href="#" id="zanhole-disable-10s"><i class="fa fa-fw menu-icon fa-clock"></i> For 10 seconds</a></li>
+                        <li><a href="#" id="zanhole-disable-30s"><i class="fa fa-fw menu-icon fa-clock"></i> For 30 seconds</a></li>
+                        <li><a href="#" id="zanhole-disable-5m"><i class="fa fa-fw menu-icon fas fa-clock"></i> For 5 minutes</a></li>
+                        <li><a href="#" id="zanhole-disable-cst" data-toggle="modal" data-target="#customDisableModal"><i class="fa fa-fw menu-icon fa-user-clock"></i> Custom time</a></li>
+                    </ul>
+                </li>
+                <li id="zanhole-enable" class="menu-dns treeview" style="display: none;">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-play"></i>
+                        <span id="enableLabel">Enable Blocking&nbsp;&nbsp;&nbsp;<span id="flip-status-enable"></span></span>
+                    </a>
+                </li>
+
+                <li class="header text-uppercase">System</li>
+                <li class="menu-system treeview active">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-cogs"></i> <span>Settings</span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li class=""><a href="/admin/settings/system"><i class="fa-fw menu-icon fa-solid fa-circle-info"></i> <span>System</span></a></li>
+                        <li class="active"><a href="/admin/settings/dns"><i class="fa-fw menu-icon fa-solid fa-book-atlas"></i> <span>DNS</span></a></li>
+                        <li class=""><a href="/admin/settings/dhcp"><i class="fa-fw menu-icon fa-solid fa-sitemap"></i> <span>DHCP</span></a></li>
+                        <li class=""><a href="/admin/settings/api"><i class="fa-fw menu-icon fa-solid fa-window-restore"></i> <span>Web interface / API</span></a></li>
+                        <li class=""><a href="/admin/settings/privacy"><i class="fa-fw menu-icon fa-solid fa-binoculars"></i> <span>Privacy</span></a></li>
+                        <li class=""><a href="/admin/settings/teleporter"><i class="fa-fw menu-icon fa-solid fa-file-export"></i> <span>Teleporter</span></a></li>
+                        <li class=""><a href="/admin/settings/dnsrecords"><i class="fa-fw menu-icon fa-solid fa-address-book"></i> <span>Local DNS Records</span></a></li>
+                        <li class=" settings-level-expert"><a href="/admin/settings/all"><i class="fa-fw menu-icon fa-solid fa-pen-to-square"></i> <span>All settings</span></a></li>
+                    </ul>
+                </li>
+                <li class="menu-system"><a href="/admin/hotspot"><i class="fa fa-fw menu-icon fa-solid fa-wifi"></i> <span>Hotspot</span></a></li>
+                <li class="menu-system treeview">
+                    <a href="#"><i class="fa fa-fw menu-icon fa-tools"></i> <span>Tools</span>
+                        <span class="warning-count hidden"></span>
+                        <span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span>
+                    </a>
+                    <ul class="treeview-menu">
+                        <li class=""><a href="/admin/messages"><i class="fa fa-fw menu-icon fa-file-medical-alt"></i> <span>Zan-hole diagnosis</span><span class="pull-right-container warning-count hidden"></span></a></li>
+                        <li class="treeview ">
+                            <a href="#"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> <span>Tail log files</span><span class="pull-right-container"><i class="fa fa-angle-left pull-right"></i></span></a>
+                            <ul class="treeview-menu">
+                                <li class=""><a href="/admin/taillog?file=dnsmasq"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> zanhole.log</a></li>
+                                <li><a href="/admin/taillog?file=ftl"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> FTL.log</a></li>
+                                <li><a href="/admin/taillog?file=webserver"><i class="fa-fw menu-icon fa-solid fa-list-ul"></i> webserver.log</a></li>
+                            </ul>
+                        </li>
+                        <li class=""><a href="/admin/gravity"><i class="fa fa-fw menu-icon fa-arrow-circle-down"></i> <span>Update Gravity</span></a></li>
+                        <li class=""><a href="/admin/search"><i class="fa fa-fw menu-icon fa-search"></i> <span>Search Lists</span></a></li>
+                        <li class=""><a href="/admin/interfaces"><i class="fa fa-fw menu-icon fa-wifi"></i> <span>Interfaces</span></a></li>
+                        <li class=""><a href="/admin/network"><i class="fa fa-fw menu-icon fa-network-wired"></i> <span>Network</span></a></li>
+                    </ul>
+                </li>
+                <li class="header text-uppercase">Donate</li>
+                <li class="menu-donate"><a href="https://www.chware.org/zhole/" target="_blank"><i class="fas fa-fw menu-icon fa-donate"></i> <span>Donate</span></a></li>
+            </ul>
+        </section>
+    </aside>
+    <div class="content-wrapper">
+        <section class="content">
+<div class="page-header flex-header">
+    <h1>DNS Settings</h1>
+    <div class="settings-selector"><input type="checkbox" id="expert-settings"></div>
+</div>
+<div class="row">
+    <div class="col-lg-6">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h1 class="box-title" data-configkeys="dns.upstreams" id="lblDNSupstreams">Upstream DNS Servers</h1>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-sm-12">
+                        <table class="table table-bordered">
+                            <thead>
+                                <tr>
+                                    <th colspan="2">IPv4</th>
+                                    <th colspan="2">IPv6</th>
+                                    <th>Name</th>
+                                </tr>
+                            </thead>
+                            <tbody id="DNSupstreamsTable">
+                            </tbody>
+                        </table>
+                        <p>ECS (Extended Client Subnet) defines a mechanism for recursive resolvers to send partial client IP address information to authoritative DNS name servers. Content Delivery Networks (CDNs) and latency-sensitive services use this to give geo-located responses when responding to name lookups coming through public DNS resolvers. <em>Note that ECS may result in reduced privacy.</em></p>
+                    </div>
+                    <div class="col-sm-12">
+                        <div class="box collapsed-box">
+                            <div class="box-header with-border pointer" data-widget="collapse">
+                                <h3 class="box-title">Custom DNS servers <span id="custom-servers-title"></span></h3>
+                                <div class="box-tools pull-right">
+                                    <button type="button" class="btn btn-box-tool">
+                                        <i class="fa fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="box-body">
+                                <p>The following list contains all DNS servers selected above. Furthermore, you can add your own custom DNS servers here. The expected format is one server per line in form of <code>IP#port</code>, where the <code>port</code> is optional. If given, it has to be separated by a hash <code>#</code> from the address (e.g. <code>127.0.0.1#5335</code> for a local <code>unbound</code> instance running on port <code>5335</code>). The port defaults to 53 if omitted.</p>
+                                <textarea class="form-control" rows="3" id="DNSupstreamsTextfield" data-key="dns.upstreams" placeholder="Enter upstream DNS servers, one per line" style="resize: vertical;"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="overlay" id="dns-upstreams-overlay">
+                    <i class="fa fa-sync fa-spin"></i>
+                </div>
+            </div>
+        </div>
+        <div class="box box-warning settings-level-expert">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="dns.domain dns.expandHosts">DNS domain settings</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <label>Zan-hole domain name</label>
+                        <div class="form-group">
+                            <div class="input-group">
+                                <div class="input-group-addon">Domain</div>
+                                <input type="text" class="form-control" id="dns.domain" data-key="dns.domain" value="">
+                            </div>
+                        </div>
+                        <p>The DNS domains for your Zan-hole. This DNS domain is purely local. FTL may answer queries from its local cache and configuration but *never* forwards any requests upstream *unless* you have configured a dns.revServer exactly for this domain. If no domain is specified and you are using Zan-hole's DHCP server, then any hostnames with a domain part (i.e., with a period) will be disallowed. If a domain is specified, then hostnames with a domain parts matching the domain here are allowed. In addition, when a suffix is set then hostnames without a domain part have the suffix added as an optional domain part.</p>
+                        <div>
+                            <input type="checkbox" id="dns.expandHosts" data-key="dns.expandHosts" title="domain-needed">
+                            <label for="dns.expandHosts"><strong>Expand hostnames</strong></label>
+                            <p class="help-block">If set, the domain is added to simple names (without a period) in /etc/hosts in the same way as for DHCP-derived names.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="box box-warning settings-level-expert">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="dns.rateLimit.count dns.rateLimit.interval">Rate-limiting</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <p>Block clients making more than <input type="number" id="dns.rateLimit.count" data-key="dns.rateLimit.count" data-type="integer" value="" min="0" step="10" style="width: 5em;"> queries within
+                            <input type="number" id="dns.rateLimit.interval" data-key="dns.rateLimit.interval" data-type="integer" value="" min="0" step="10" style="width: 4em;"> seconds.</p>
+                            <p>When a client makes too many queries in too short time, it
+                            gets rate-limited. Rate-limited queries are answered with a
+                            <code>REFUSED</code> reply and not further processed by FTL
+                            and prevent Zan-holes getting overwhelmed by rogue clients.
+                            It is important to note that rate-limiting is happening on a
+                            per-client basis. Other clients can continue to use FTL while
+                            rate-limited clients are short-circuited at the same time.</p>
+                        <p>Rate-limiting may be disabled altogether by setting both
+                            values to zero. See
+                            <a href="https://www.chware.org/zhole/" target="_blank">our documentation</a>
+                            for further details.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="dns.monitor.enabled dns.monitor.restore dns.monitor.adapters">DNS monitoring</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div>
+                            <input type="checkbox" id="dns.monitor.enabled" data-key="dns.monitor.enabled">
+                            <label for="dns.monitor.enabled"><strong>Watch the DNS servers of the network adapters</strong></label>
+                            <p class="help-block">Zan-hole records the DNS servers configured on this computer and warns on the dashboard when one of them changes. Blocklists only work while clients keep using Zan-hole, so a silent change is worth noticing.</p>
+                        </div>
+                        <div>
+                            <input type="checkbox" id="dns.monitor.restore" data-key="dns.monitor.restore">
+                            <label for="dns.monitor.restore"><strong>Put the recorded DNS servers back</strong></label>
+                            <p class="help-block">Every minute Zan-hole compares the adapters with the recording and puts it back on the ones that changed, so a program, a DHCP lease or an adapter reset cannot quietly take this computer off Zan-hole. Turn this off to be warned without the settings being restored.</p>
+                        </div>
+                        <div class="form-group">
+                            <label>Adapters to watch</label>
+                            <div id="dns-monitor-adapters" class="dns-monitor-adapters"></div>
+                            <!-- Carries the selection to the save path: one adapter name per line, empty watches every adapter -->
+                            <textarea class="form-control d-none" rows="3" id="dns.monitor.adapters" data-key="dns.monitor.adapters"></textarea>
+                            <p class="help-block">Tick one, several or all adapters. <span id="dns-monitor-detected"></span></p>
+                        </div>
+                        <p class="help-block">Saving this box records the current DNS servers as the reference. Fix an unwanted setting before saving, or the changed value becomes the new reference.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- The same panel as on the dashboard: an adapter that asks another
+             resolver lets queries bypass Zan-hole, and this is the page where
+             this computer's DNS settings belong. -->
+        <div class="box box-primary" id="dns-check" style="display: none;">
+            <div class="box-header with-border">
+                <h3 class="box-title"><i class="fa fa-network-wired"></i>&nbsp;Adapter DNS check</h3>
+                <div class="box-tools pull-right">
+                    <button type="button" class="btn btn-sm btn-default" id="dns-check-refresh">
+                        <i class="fa fa-rotate"></i>&nbsp;Re-check
+                    </button>
+                    <button type="button" class="btn btn-sm btn-success" id="dns-check-fix-all"
+                        style="display: none;">
+                        <i class="fa fa-wrench"></i>&nbsp;Fix All
+                    </button>
+                </div>
+            </div>
+            <div class="box-body">
+                <p id="dns-check-summary">Checking the DNS settings of this computer's adapters...</p>
+                <p id="dns-check-result" class="text-success"></p>
+                <ul id="dns-check-problems" class="list-unstyled"></ul>
+                <p class="help-block">Zan-hole only filters the queries it receives, so an adapter that asks another resolver lets that traffic bypass the blocklists. <span id="dns-check-no-dns"></span></p>
+            </div>
+        </div>
+        <div class="box box-warning settings-level-expert">
+            <div class="box-header with-border">
+                <h1 class="box-title" data-configkeys="dns.listeningMode">Interface settings</h1>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div class="form-group">
+                            <div class="no-danger-area">
+                                <h4>Recommended setting</h4>
+                                <div>
+                                    <input type="radio" name="DNSinterface" id="dns.listeningMode-LOCAL" data-key="dns.listeningMode" value="local">
+                                    <label for="dns.listeningMode-LOCAL"><strong>Allow only local requests</strong>
+                                    <p class="help-block">Allows only queries from devices that are at most one hop away (local devices)</p>
+                                </div>
+                            </div>
+                            <div class="danger-area">
+                                <h4>Potentially dangerous options</h4>Make sure your Zan-hole is properly firewalled!
+                                <div>
+                                    <input type="radio" name="DNSinterface" id="dns.listeningMode-SINGLE" data-key="dns.listeningMode" value="single">
+                                    <label for="dns.listeningMode-SINGLE"><strong>Respond only on interface <code id="interface-name-1"></code></strong></label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="DNSinterface" id="dns.listeningMode-BIND" data-key="dns.listeningMode" value="bind">
+                                    <label for="dns.listeningMode-BIND"><strong>Bind only to interface <code id="interface-name-2"></code></strong></label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="DNSinterface" id="dns.listeningMode-ALL" data-key="dns.listeningMode" value="all">
+                                    <label for="dns.listeningMode-ALL"><strong>Permit all origins</strong></label>
+                                </div>
+                                <p class="help-block">These options are dangerous on devices
+                                    directly connected to the Internet such as cloud instances and are only safe if your
+                                    Zan-hole is properly firewalled. In a typical at-home setup where your Zan-hole is
+                                    located within your local network (and you have <strong>not</strong> forwarded port 53
+                                    in your router!) they are safe to use.</p>
+                                <p class="help-block"><strong>Respond only on interface</strong> and
+                                    <strong>Bind only to interface</strong> listen on the address of the selected
+                                    adapter alone; blocking and forwarding work exactly as they do otherwise. The
+                                    ports are bound when the service starts, so restart Zan-hole after changing the
+                                    mode or the adapter. If the adapter has no address when the service starts,
+                                    Zan-hole listens on every address and says so in its log.</p>
+                            </div>
+                        </div>
+                        <p>See <a href="https://www.chware.org/zhole/" target="_blank">our documentation</a> for further technical details.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="box box-warning settings-level-expert">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="dns.domainNeeded dns.bogusPriv dns.dnssec">Advanced DNS settings</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div>
+                            <input type="checkbox" id="dns.domainNeeded" data-key="dns.domainNeeded" title="domain-needed">
+                            <label for="dns.domainNeeded"><strong>Never forward non-FQDN <code>A</code> and <code>AAAA</code> queries</strong></label>
+                            <p class="help-block">Tells Zan-hole to never forward A or AAAA queries for plain
+                                names, without dots or domain parts, to upstream nameservers. If
+                                the name is not known from <code>/etc/hosts</code> or DHCP then a "not found"
+                                answer is returned.<br>
+                                If Conditional Forwarding is enabled, unticking this box may cause a partial
+                                DNS loop under certain circumstances (e.g. if a client would send TLD DNSSEC queries).</p>
+                        </div>
+                        <br>
+                        <div>
+                            <input type="checkbox" id="dns.bogusPriv" data-key="dns.bogusPriv" title="bogus-priv">
+                            <label for="dns.bogusPriv"><strong>Never forward reverse lookups for private IP ranges</strong></label>
+                            <p class="help-block">All reverse lookups for private IP ranges (i.e., <code>192.168.0.x/24</code>, etc.)
+                                which are not found in <code>/etc/hosts</code> or the DHCP leases are answered
+                                with "no such domain" rather than being forwarded upstream. The set
+                                of prefixes affected is the list given in <a href="https://tools.ietf.org/html/rfc6303">RFC6303</a>.</p>
+                                <p><strong>Important:</strong><br>Enabling these two options may increase your privacy,
+                                but may also prevent you from being able to access to access local hostnames if the Zan-hole is not used as DHCP server.
+                                Make sure you have set up conditional forwarding in this case.</p>
+                        </div>
+                        <br>
+                        <div>
+                            <input type="checkbox" id="dns.dnssec" data-key="dns.dnssec">
+                            <label for="dns.dnssec"><strong>Use DNSSEC</strong></label>
+                            <p class="help-block">Validate DNS replies and cache DNSSEC data. When forwarding DNS
+                                queries, Zan-hole requests the DNSSEC records needed to validate
+                                the replies. If a domain fails validation or the upstream does not
+                                support DNSSEC, this setting can cause issues resolving domains.
+                                Use an upstream DNS server which supports DNSSEC when activating DNSSEC. Note that
+                                the size of your log might increase significantly
+                                when enabling DNSSEC. A DNSSEC resolver test can be found
+                                <a href="https://dnssec.vs.uni-due.de/" rel="noopener" target="_blank">here</a>.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-12">
+        <div class="box box-warning settings-level-expert">
+            <div class="box-header with-border">
+                <h3 class="box-title" data-configkeys="dns.revServers">Conditional forwarding</h3>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <p>If not configured as your DHCP server, Zan-hole typically won't be able to
+                            determine the names of devices on your local network.  As a
+                            result, tables such as Top Clients will only show IP addresses.</p>
+                        <p>One solution for this is to configure Zan-hole to forward these
+                            requests to your DHCP server (most likely your router), but only for devices on your
+                            home network.  To configure this we will need to know the IP
+                            address of your DHCP server and which addresses belong to your local network.
+                            Exemplary input is given below as placeholder in the text boxes (if empty).</p>
+                        <p>If your local network spans 192.168.0.1 - 192.168.0.255, then you will have to input
+                            <code>192.168.0.0/24</code>. If your local network is 192.168.47.1 - 192.168.47.255, it will
+                            be <code>192.168.47.0/24</code> and similar. If your network is larger, the CIDR has to be
+                            different, for instance a range of 10.8.0.1 - 10.8.255.255 results in <code>10.8.0.0/16</code>,
+                            whereas an even wider network of 10.0.0.1 - 10.255.255.255 results in <code>10.0.0.0/8</code>.
+                            Setting up IPv6 ranges is exactly similar to setting up IPv4 here and fully supported.
+                            Feel free to reach out to us on our
+                            <a href="https://www.chware.org/zhole/" rel="noopener" target="_blank">Discourse forum</a>
+                            in case you need any assistance setting up local host name resolution for your particular system.</p>
+                        <p>You can also specify a local domain name (like <code>fritz.box</code>) to ensure queries to
+                            devices ending in your local domain name will not leave your network, however, this is optional.
+                            The local domain name must match the domain name specified
+                            in your DHCP server for this to work. You can likely find it within the DHCP settings.</p>
+                        <p>Enabling Conditional Forwarding will also forward all hostnames (i.e., non-FQDNs) to the router
+                            when "Never forward non-FQDNs" is <em>not</em> enabled.</p>
+                        <p>The following list contains all reverse servers you want to add. The expected format is one server per line in form of <code>&lt;enabled&gt;,&lt;ip-address&gt;[/&lt;prefix-len&gt;],&lt;server&gt;[#&lt;port&gt;][,&lt;domain&gt;]</code>. A valid config line could look like <code>true,192.168.0.0/24,192.168.0.1,fritz.box</code></p>
+                        <textarea class="form-control field-sizing-content" id="dns.revServers" data-key="dns.revServers" placeholder="Enter reverse DNS servers, one per line" style="resize: vertical;"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-12 settings-level-basic save-button-container">
+        <button type="button" class="btn btn-primary save-button"><i class="fa-solid fa-fw fa-floppy-disk"></i>&nbsp;Save & Apply</button>
+    </div>
+</div>
+<script src="/admin/vendor/bootstrap-toggle/bootstrap-toggle.min.js"></script>
+<script src="/admin/scripts/js/dns-check.js"></script>
+<script src="/admin/scripts/js/settings-dns.js"></script>
+<script src="/admin/scripts/js/settings.js"></script>
+
+        </section>
+    </div>
+    <div class="modal fade" id="customDisableModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
+        <div class="modal-dialog modal-sm" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="myModalLabel">Custom disable timeout</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group">
+                        <input id="customTimeout" class="form-control" type="number" value="60">
+                        <div class="input-group-btn" data-toggle="buttons">
+                            <label class="btn btn-default"><input id="selSec" type="radio"> Secs</label>
+                            <label id="btnMins" class="btn btn-default active"><input id="selMin" type="radio"> Mins</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    <button type="button" id="zanhole-disable-custom" class="btn btn-primary" data-dismiss="modal">Submit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer class="main-footer">
+        <div class="row row-centered text-center">
+            <div class="col-xs-12 col-sm-6">
+                <strong><a href="https://www.chware.org/zhole/" rel="noopener" target="_blank"><i class="fa fa-heart text-red"></i> Donate</a></strong> if you found this useful.
+                <p class="text-center" style="margin: 5px 0 0;"><small>Zan-hole. Version 6.156.24</small></p>
+            </div>
+        </div>
+        <div class="row row-centered text-center version-info">
+            <div class="col-xs-12 col-sm-12 col-md-10">
+                <ul class="list-inline" id="versions"></ul>
+                <p style="margin: 15px 0 0;" id="update-hint"></p>
+            </div>
+        </div>
+    </footer>
+</div>
+<script src="/admin/scripts/js/footer.js"></script>
+<div id="advanced-info-data" style="display: none;" data-starttime="0" data-endtime="0" data-client-ip="127.0.0.1" data-tls="false" data-xff=""></div>
+</body>
+</html>

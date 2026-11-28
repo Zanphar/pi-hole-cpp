@@ -130,16 +130,20 @@ try {
 
     # One enabled list, served from a file so nothing is downloaded, holding a
     # domain that really resolves: the failure then shows the address the
-    # service answered instead of an empty answer. The default subscription is
+    # service answered instead of an empty answer. The default subscriptions are
     # recorded as disabled so the repair does not add a second, remote list.
     $listFile = Join-Path $root 'blocklist.txt'
     Set-Content -LiteralPath $listFile -Value @('example.com') -Encoding ASCII
     $listUrl = 'file:///' + $listFile.Replace('\', '/')
     $defaultList = 'https://raw.githubusercontent.com/r0xd4n3t/pihole-adblock-lists/' +
         'refs/heads/main/pihole_adlists.txt'
+    $mobileAdsList = 'https://raw.githubusercontent.com/x-o-r-r-o/Pi-Hole-Block-Lists/' +
+        'refs/heads/master/mobile-ads.txt'
     $seedSql = "INSERT INTO adlist (address, enabled, comment, type) VALUES ('$listUrl', 1, " +
         "'local probe list', 0); INSERT INTO adlist (address, enabled, comment, type) VALUES " +
         "('$defaultList', 0, 'default list, disabled by the test', 0); " +
+        "INSERT INTO adlist (address, enabled, comment, type) VALUES " +
+        "('$mobileAdsList', 0, 'default list, disabled by the test', 0); " +
         'INSERT INTO adlist_by_group (adlist_id, group_id) SELECT id, 0 FROM adlist;'
     $ErrorActionPreference = 'Continue'
     try {
@@ -150,7 +154,7 @@ try {
     } finally {
         $ErrorActionPreference = $previous
     }
-    Check ($lists.Trim() -eq '2') "seeded the local list and the disabled default (rows: $($lists.Trim()))"
+    Check ($lists.Trim() -eq '3') "seeded the local list and the disabled defaults (rows: $($lists.Trim()))"
     Check ($domains.Trim() -eq '24') "seeded the shipped schema (version: $($domains.Trim()))"
 
     # The installer only registers the Windows service on the FTL step, which it
