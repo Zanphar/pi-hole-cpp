@@ -502,7 +502,8 @@ std::vector<std::string> previous_installation_evidence() {
                     evidence.push_back("Windows service " + service);
             }
         }
-        for (const char* binary : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe"}) {
+        for (const char* binary :
+             {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe", "zanhole-hotspot.exe"}) {
             const std::string path = paths::bin_dir() + "\\" + binary;
             if (fsx::exists(path)) evidence.push_back("binary " + path);
         }
@@ -796,8 +797,8 @@ bool install_package_copy() {
     if (!fsx::mkdir_p(target_dir, 0755)) return false;
 
     bool complete = true;
-    for (const char* name :
-         {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe", "sqlite3.exe"}) {
+    for (const char* name : {"zanhole.exe", "zanhole-FTL.exe", "zanhole-gui.exe",
+                            "zanhole-hotspot.exe", "sqlite3.exe"}) {
         const std::string source = paths::bin_dir() + "\\" + name;
         const std::string target = target_dir + "\\" + name;
         // sqlite3 arrives from winget rather than from the package, so a machine
@@ -1920,29 +1921,32 @@ bool install_scripts() {
     }
 
 #if defined(_WIN32)
-    // Ship the control panel beside the CLI.  Build trees from before the GUI
-    // existed do not fail the install; they simply skip the copy.
-    const std::string gui_target = paths::bin_dir() + "\\zanhole-gui.exe";
-    const std::vector<std::string> gui_candidates = {
-        (std::filesystem::path(self).parent_path() / "zanhole-gui.exe").string(),
-        paths::install_dir() + "\\zanhole-gui.exe",
-        gui_target,
-    };
-    std::string gui_source;
-    for (const auto& candidate : gui_candidates) {
-        if (fsx::is_file(candidate)) {
-            gui_source = candidate;
-            break;
+    // Ship the control panel and the hotspot panel beside the CLI.  Build trees
+    // from before a component existed do not fail the install; they simply skip
+    // the copy and say why.
+    for (const char* component : {"zanhole-gui.exe", "zanhole-hotspot.exe"}) {
+        const std::string target = paths::bin_dir() + "\\" + component;
+        const std::vector<std::string> candidates = {
+            (std::filesystem::path(self).parent_path() / component).string(),
+            paths::install_dir() + "\\" + component,
+            target,
+        };
+        std::string source;
+        for (const auto& candidate : candidates) {
+            if (fsx::is_file(candidate)) {
+                source = candidate;
+                break;
+            }
         }
-    }
-    if (gui_source.empty()) {
-        report_binary("zanhole-gui.exe", false, "not included in this build");
-    } else if (paths_equivalent(gui_source, gui_target)) {
-        report_binary("zanhole-gui.exe", false);
-    } else if (!copy_with_mode(gui_source, gui_target, 0755)) {
-        std::cout << "  " << col::info() << " Could not install zanhole-gui.exe\n";
-    } else {
-        report_binary("zanhole-gui.exe", true);
+        if (source.empty()) {
+            report_binary(component, false, "not included in this build");
+        } else if (paths_equivalent(source, target)) {
+            report_binary(component, false);
+        } else if (!copy_with_mode(source, target, 0755)) {
+            std::cout << "  " << col::info() << " Could not install " << component << "\n";
+        } else {
+            report_binary(component, true);
+        }
     }
 #endif
 

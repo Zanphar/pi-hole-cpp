@@ -39,7 +39,8 @@ $versionMatch = [regex]::Match(
     $cmakeText, 'project\s*\(\s*zanhole_cpp\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)')
 $version = if ($versionMatch.Success) { $versionMatch.Groups[1].Value } else { '6.156.24' }
 
-$required = @('zanhole.exe', 'zanhole-FTL.exe', 'zanhole-gui.exe')
+$required = @('zanhole.exe', 'zanhole-FTL.exe', 'zanhole-gui.exe',
+    'zanhole-hotspot.exe')
 foreach ($name in $required) {
     $path = Join-Path $bin $name
     if (-not (Test-Path -LiteralPath $path)) {

@@ -117,6 +117,8 @@ int run_verify(const std::wstring& report_path) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 
@@ -173,10 +175,40 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             help = true;
         }
     }
+    // Everything this program changes needs administrator rights, so the
+    // window and the scheduled-task commands start again elevated.  This is
+    // done at runtime, like the control panel, because GNU ld injects its own
+    // manifest on MinGW.  The watchdog, the status query and --apply-as are
+    // already started by SYSTEM or the signed-in task and stay as they are.
+    std::wstring relaunch_arguments;
+    for (int i = 1; i < argc; ++i) {
+        if (!relaunch_arguments.empty()) relaunch_arguments += L' ';
+        relaunch_arguments += L'"';
+        relaunch_arguments += argv[i];
+        relaunch_arguments += L'"';
+    }
     if (argv) LocalFree(argv);
 
     if (help) {
         print_usage();
+        return 0;
+    }
+    if (!hotspot::is_elevated() && (argc == 1 || autostart || apply)) {
+        wchar_t executable[4096]{};
+        GetModuleFileNameW(nullptr, executable, 4096);
+        SHELLEXECUTEINFOW info{};
+        info.cbSize = sizeof(info);
+        info.fMask = SEE_MASK_NOCLOSEPROCESS;
+        info.lpVerb = L"runas";
+        info.lpFile = executable;
+        info.lpParameters = relaunch_arguments.empty() ? nullptr : relaunch_arguments.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&info)) {
+            if (info.hProcess) CloseHandle(info.hProcess);
+        } else if (GetLastError() != ERROR_CANCELLED) {
+            MessageBoxW(nullptr, L"The Zan-hole Hotspot needs administrator rights.",
+                        L"Zan-hole Hotspot", MB_OK | MB_ICONERROR);
+        }
         return 0;
     }
     if (autostart) return run_autostart(autostart_on, autostart_account);

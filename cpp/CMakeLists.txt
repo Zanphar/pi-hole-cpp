@@ -525,6 +525,35 @@ if(WIN32)
   endif()
   install(TARGETS zanhole-gui RUNTIME DESTINATION bin)
 
+  # The Hotspot panel and the sign-in watchdog.  It shares its config module
+  # with the web interface, and relaunches itself elevated (like the control
+  # panel) because changing the mobile hotspot needs administrator rights.
+  add_executable(zanhole-hotspot WIN32
+    src/hotspot_main.cpp
+    src/hotspot_ui.cpp
+    src/hotspot_engine.cpp
+    src/hotspot_startup.cpp
+    src/hotspot_watch.cpp
+    src/hotspot_config.cpp
+    src/hotspot_common.cpp
+    src/folder_security.cpp)
+  target_link_libraries(zanhole-hotspot PRIVATE
+    zanhole_core gdiplus dwmapi comctl32 user32 gdi32 shell32 ole32
+    secur32 ws2_32 iphlpapi advapi32 crypt32)
+  target_compile_definitions(zanhole-hotspot PRIVATE UNICODE _UNICODE)
+  target_include_directories(zanhole-hotspot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/resources)
+  zanhole_embed_icon(zanhole-hotspot "zanhole-gui.ico"
+                     "Zan-hole Hotspot" "zanhole-hotspot.exe")
+  zanhole_sign(zanhole-hotspot)
+  if(MINGW)
+    target_link_options(zanhole-hotspot PRIVATE -municode)
+  endif()
+  install(TARGETS zanhole-hotspot RUNTIME DESTINATION bin)
+
+  # The web interface reports and applies through the executable beside it, so
+  # the API tests only see the component when this target has been built.
+  add_dependencies(zanhole_ftl_tests zanhole-hotspot)
+
   # Installer stub.  build.bat/build.sh append the payload ZIP and trailer to
   # create the final Zan-hole-Setup.exe.
   add_executable(zanhole-setup-stub src/setup.cpp)

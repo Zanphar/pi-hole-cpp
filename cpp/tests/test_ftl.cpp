@@ -2053,6 +2053,9 @@ void test_hotspot_config_api() {
           "the report says a password is set");
     check(report.body.find("fresh setup password") == std::string::npos,
           "the report never returns the password");
+    // CMake builds the component beside this test binary before it runs.
+    check(report.body.find(R"("installed":true)") != std::string::npos,
+          "the report finds the Hotspot component built beside FTL");
 
     // A blank password means "keep the saved one", and the save still replaces
     // a folder list an administrator widened.

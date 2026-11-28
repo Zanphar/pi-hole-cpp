@@ -240,8 +240,8 @@ no `.ico` file is needed at runtime or in the distribution archive.
 test and package the Windows port. Both write these artifacts to `dist/`:
 
 * `Zan-hole-<version>-windows-x64.zip` - portable layout with `bin/zanhole.exe`,
-  `bin/zanhole-FTL.exe`, `bin/zanhole-gui.exe`, plus `templates/`, README and
-  license.
+  `bin/zanhole-FTL.exe`, `bin/zanhole-gui.exe`, `bin/zanhole-hotspot.exe`, plus
+  `templates/`, README and license.
 * `Zan-hole-Setup-<version>.exe` - a self-contained installer. It embeds the
   same payload with the executables under `bin/`, installs and configures
   Zan-hole, registers the `zanhole-FTL` service, and adds Desktop shortcuts for
