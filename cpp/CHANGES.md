@@ -15,10 +15,39 @@ runs.
   `%ProgramData%\Zan-hole\Hotspot\hotspot.ini`; the password is encrypted for
   that computer with machine-scoped DPAPI and is never sent back to the browser.
   *Apply now* restarts the hotspot with the saved values in the session of the
-  user signed in at the console.
+  user signed in at the console. The *Hotspot* page and the configuration now
+expose the rest of the tethering API: the connection whose internet is shared,
+the Wi-Fi adapter that broadcasts, Windows' five-minute idle turn-off, the
+session-only tethering priority, connected-device MAC addresses and host names,
+the live broadcast configuration, and the tethering capability. Matching
+read-only commands are available as `--sources`, `--adapters`, `--clients`,
+`--current` and `--capability`. The panel's *More settings* button opens that
+page from the compact window.
+- The *Hotspot* page has *Start*, *Stop* and *Restart* controls. Stop runs in
+the signed-in user's session through the same one-shot task as Apply, records
+the desired off state so the watchdog stays away, and reports a Windows stop
+that does not complete instead of reporting success.
 
 ### Fixed
 
+- The Hotspot seals its settings folder, and the generated engine script
+  itself, to SYSTEM and Administrators before writing or running the script,
+  instead of only when settings are saved. A folder left with weaker
+  permissions can no longer be used to replace the code the engine runs.
+- The Hotspot saves the network name, password, security and band to Windows'
+  own hotspot configuration before starting it, then starts from that
+  configuration. Windows Settings therefore shows the chosen values instead of
+  calling them a temporary app configuration, and a build that refuses the save
+  uses the per-run configuration and reports the refusal as a warning. If the
+  per-run start is refused too, the hotspot starts from the configuration
+  Windows had already saved instead of failing, with a warning that the
+  requested settings were not used.
+- Starting the Hotspot reads the operational state Windows reports instead of
+  waiting on the asynchronous operation, whose status is not updated from
+  Windows PowerShell even when the hotspot comes up. A starting hotspot is no
+  longer mistaken for a stuck one, stopping no longer waits on a status that
+  never changes, and a stop that Windows refuses is reported instead of being
+  silently treated as done.
 - The Hotspot settings folder is restricted to SYSTEM and Administrators, with
   inheritance removed, on every save by both the panel and the web interface,
   and the settings file is written afterwards so it inherits that list. An

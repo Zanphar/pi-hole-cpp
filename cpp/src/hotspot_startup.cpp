@@ -271,17 +271,18 @@ bool remove(std::wstring& error, const std::wstring& name) {
 namespace {
 
 // A task with no trigger: it exists only to be run on demand, once.
-std::wstring apply_task_xml(const std::wstring& exe_path, const std::wstring& account,
-                            const std::wstring& report_path) {
+std::wstring run_task_xml(const std::wstring& exe_path, const std::wstring& account,
+                          const std::wstring& report_path, const std::wstring& action) {
     const std::wstring user = xml_escape(account);
     const std::wstring command = xml_escape(exe_path);
-    const std::wstring arguments = xml_escape(L"--apply --report \"" + report_path + L"\"");
+    const std::wstring arguments =
+        xml_escape(L"--" + action + L" --report \"" + report_path + L"\"");
 
     std::wstring xml;
     xml += L"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n";
     xml += L"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n";
     xml += L"  <RegistrationInfo>\r\n";
-    xml += L"    <Description>Applies the saved Zan-hole Hotspot settings once.</Description>\r\n";
+    xml += L"    <Description>Runs one Zan-hole Hotspot request as the signed-in user.</Description>\r\n";
     xml += L"  </RegistrationInfo>\r\n";
     xml += L"  <Triggers />\r\n";
     xml += L"  <Principals>\r\n";
@@ -334,8 +335,11 @@ std::string read_file_bytes(const std::wstring& path) {
 
 }  // namespace
 
-bool apply_as(const std::wstring& exe_path, const std::wstring& account, std::wstring& report,
-              std::wstring& error) {
+namespace {
+
+bool run_as_action(const std::wstring& exe_path, const std::wstring& account,
+                   const std::wstring& action, const std::wstring& label,
+                   std::wstring& report, std::wstring& error) {
     report.clear();
     error.clear();
     if (exe_path.empty()) {
@@ -349,9 +353,9 @@ bool apply_as(const std::wstring& exe_path, const std::wstring& account, std::ws
     if (!ensure_data_dir(error)) return false;
 
     const std::wstring id = std::to_wstring(GetCurrentProcessId());
-    const std::wstring name = L"Zan-hole Hotspot Apply " + id;
-    const std::wstring xml_file = data_dir() + L"\\apply-" + id + L".xml";
-    const std::wstring result_file = data_dir() + L"\\apply-" + id + L".txt";
+    const std::wstring name = L"Zan-hole Hotspot " + label + L" " + id;
+    const std::wstring xml_file = data_dir() + L"\\" + action + L"-" + id + L".xml";
+    const std::wstring result_file = data_dir() + L"\\" + action + L"-" + id + L".txt";
     DeleteFileW(result_file.c_str());
 
     auto cleanup = [&] {
@@ -361,7 +365,7 @@ bool apply_as(const std::wstring& exe_path, const std::wstring& account, std::ws
         DeleteFileW(result_file.c_str());
     };
 
-    if (!write_utf16(xml_file, apply_task_xml(exe_path, account, result_file), error)) {
+    if (!write_utf16(xml_file, run_task_xml(exe_path, account, result_file, action), error)) {
         DeleteFileW(xml_file.c_str());
         return false;
     }
@@ -395,10 +399,22 @@ bool apply_as(const std::wstring& exe_path, const std::wstring& account, std::ws
     }
     if (!answered) {
         (void)run_capture(L"schtasks /End /TN \"" + name + L"\"", 15000);
-        error = L"Windows did not finish applying the hotspot settings in time";
+        error = L"Windows did not finish the " + label + L" request in time";
     }
     cleanup();
     return answered;
+}
+
+}  // namespace
+
+bool apply_as(const std::wstring& exe_path, const std::wstring& account, std::wstring& report,
+              std::wstring& error) {
+    return run_as_action(exe_path, account, L"apply", L"Apply", report, error);
+}
+
+bool stop_as(const std::wstring& exe_path, const std::wstring& account, std::wstring& report,
+             std::wstring& error) {
+    return run_as_action(exe_path, account, L"stop", L"Stop", report, error);
 }
 
 bool verify(const std::wstring& exe_path, std::wstring& report) {

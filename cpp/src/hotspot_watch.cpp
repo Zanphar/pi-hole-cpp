@@ -30,6 +30,25 @@ std::wstring status_text(const Status& status) {
     text += L"clients=" + std::to_wstring(status.clients) + L"\r\n";
     text += L"maxclients=" + std::to_wstring(status.max_clients) + L"\r\n";
     text += L"no_network=" + std::wstring(status.no_network ? L"1" : L"0") + L"\r\n";
+    text += L"auto_off=" + std::wstring(status.auto_off ? L"1" : L"0") + L"\r\n";
+    if (!status.capability.empty()) text += L"capability=" + status.capability + L"\r\n";
+    if (!status.live_ssid.empty()) text += L"live_ssid=" + status.live_ssid + L"\r\n";
+    if (!status.live_band.empty()) text += L"live_band=" + status.live_band + L"\r\n";
+    if (!status.live_auth.empty()) text += L"live_auth=" + status.live_auth + L"\r\n";
+    if (!status.source.empty()) text += L"source=" + status.source + L"\r\n";
+    if (!status.source_name.empty()) text += L"source_name=" + status.source_name + L"\r\n";
+    if (!status.adapter.empty()) text += L"adapter=" + status.adapter + L"\r\n";
+    if (!status.adapter_name.empty()) text += L"adapter_name=" + status.adapter_name + L"\r\n";
+    int client_index = 0;
+    for (const auto& client : status.client_list) {
+        std::wstring hosts;
+        for (const auto& host : client.hosts) {
+            if (!hosts.empty()) hosts += L";";
+            hosts += host;
+        }
+        text += L"client" + std::to_wstring(client_index++) + L"=" + client.mac + L"|" +
+                hosts + L"\r\n";
+    }
     return text;
 }
 
@@ -73,8 +92,11 @@ int run_watch() {
         }
         if (!desired_on()) {
             std::wstring error;
-            engine::stop(error);
-            log_line(L"watchdog: stopped on request");
+            if (engine::stop(error)) {
+                log_line(L"watchdog: stopped on request");
+            } else {
+                log_line(L"watchdog: could not stop the hotspot: " + error);
+            }
             break;
         }
 
@@ -102,8 +124,11 @@ int run_watch() {
         }
         if (stopped) {
             std::wstring error;
-            engine::stop(error);
-            log_line(L"watchdog: stopped on request");
+            if (engine::stop(error)) {
+                log_line(L"watchdog: stopped on request");
+            } else {
+                log_line(L"watchdog: could not stop the hotspot: " + error);
+            }
             break;
         }
     }
@@ -127,6 +152,10 @@ int run_apply(std::wstring* report) {
         code = 1;
     } else {
         text = status_text(result.status);
+        // A successful apply can still carry a warning, such as Windows
+        // refusing to store its own copy of the settings; the web request reads
+        // this line.
+        if (!result.warning.empty()) text += L"warning=" + result.warning + L"\r\n";
     }
     if (report) {
         *report = std::move(text);
@@ -134,6 +163,99 @@ int run_apply(std::wstring* report) {
         print_text(text);
     }
     return code;
+}
+
+int run_sources() {
+    std::vector<engine::Source> sources;
+    std::wstring error;
+    if (!engine::query_sources(sources, error)) {
+        write_stdout(L"error=" + error);
+        return 1;
+    }
+    for (const auto& source : sources) {
+        write_stdout(source.id + L"|" + source.kind + L"|" +
+                     (source.current ? L"1" : L"0") + L"|" + source.name);
+    }
+    return 0;
+}
+
+int run_adapters() {
+    std::vector<engine::Adapter> adapters;
+    std::wstring error;
+    if (!engine::query_adapters(adapters, error)) {
+        write_stdout(L"error=" + error);
+        return 1;
+    }
+    for (const auto& adapter : adapters) {
+        write_stdout(adapter.id + L"|" + adapter.name);
+    }
+    return 0;
+}
+
+int run_clients() {
+    Status status;
+    if (!engine::query(status)) {
+        write_stdout(L"error=" + status.error);
+        return 1;
+    }
+    write_stdout(L"clients=" + std::to_wstring(status.clients));
+    for (const auto& client : status.client_list) {
+        std::wstring hosts;
+        for (const auto& host : client.hosts) {
+            if (!hosts.empty()) hosts += L";";
+            hosts += host;
+        }
+        write_stdout(L"client=" + client.mac + L"|" + hosts);
+    }
+    return 0;
+}
+
+int run_current() {
+    Status status;
+    if (!engine::query(status)) {
+        write_stdout(L"error=" + status.error);
+        return 1;
+    }
+    write_stdout(L"live_ssid=" + status.live_ssid);
+    write_stdout(L"live_band=" + status.live_band);
+    write_stdout(L"live_auth=" + status.live_auth);
+    write_stdout(L"source=" + status.source);
+    write_stdout(L"source_name=" + status.source_name);
+    write_stdout(L"adapter=" + status.adapter);
+    write_stdout(L"adapter_name=" + status.adapter_name);
+    return 0;
+}
+
+int run_capability() {
+    Status status;
+    if (!engine::query(status)) {
+        write_stdout(L"error=" + status.error);
+        return 1;
+    }
+    write_stdout(L"capability=" + status.capability);
+    write_stdout(L"auto_off=" + std::wstring(status.auto_off ? L"1" : L"0"));
+    write_stdout(L"maxclients=" + std::to_wstring(status.max_clients));
+    return 0;
+}
+
+int run_stop(std::wstring* report) {
+    // Record the choice before asking Windows: the watchdog must not bring the
+    // hotspot straight back.
+    set_desired(false);
+    std::wstring error;
+    const bool ok = engine::stop(error);
+    std::wstring text;
+    if (ok) {
+        text = L"state=off\r\n";
+    } else {
+        text = L"error=" + error + L"\r\n";
+    }
+    if (report) {
+        *report = std::move(text);
+    } else {
+        print_text(text);
+    }
+    return ok ? 0 : 1;
 }
 
 int run_status_line() {

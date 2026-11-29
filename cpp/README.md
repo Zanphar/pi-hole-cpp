@@ -192,7 +192,8 @@ HTTP.
 `zanhole-hotspot.exe` turns the computer into a Wi-Fi access point through the
 Windows mobile hotspot API, and the same settings can be edited from the
 *Hotspot* page of the web interface. The network name, password, security type,
-band and the choice to start at sign-in are stored in
+band, sharing connection, broadcast adapter, idle turn-off, tethering priority
+and the choice to start at sign-in are stored in
 `%ProgramData%\Zan-hole\Hotspot\hotspot.ini`:
 
 ```ini
@@ -202,7 +203,20 @@ passphrase_dpapi=AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA...
 security=wpa2
 band=auto
 autostart=0
+source=
+adapter=
+auto_off=keep
+performance=default
 ```
+
+`source` is the adapter GUID of the connection whose internet is shared; empty
+uses the connection Windows currently prefers. `adapter` is the Wi-Fi adapter
+that broadcasts; empty lets Windows choose. `auto_off` is `keep` (leave the
+Windows setting alone), `on` (turn the hotspot off five minutes after the last
+device leaves), or `off`. `performance` is `default`, or `tethering` to ask
+Windows to prioritise the hotspot for one run; priority is a per-session API
+field and cannot be stored by Windows, so it may make Settings call the
+configuration temporary and may be refused when the hotspot is already running.
 
 `passphrase_dpapi` is the password encrypted with DPAPI at machine scope
 (`CryptProtectData` with `CRYPTPROTECT_LOCAL_MACHINE`), so the file is a
@@ -218,14 +232,63 @@ local Administrators group with inheritance removed. Both the panel and the web
 interface apply that list before the settings file is written, on every save.
 An existing folder that was created without a list, or that an administrator
 widened afterwards, is sealed again, and the new `hotspot.ini` inherits the
-administrator-only list rather than whatever list the folder had before. A save
-that cannot restrict the folder fails instead of writing the password.
+administrator-only list rather than whatever list the folder had before. The
+engine applies the same list to the folder and to its generated script before
+it writes or runs that script, so a folder left with weaker permissions cannot
+be used to replace the code the engine runs. A save or an engine run that
+cannot restrict what it is about to write fails instead of continuing.
 
 *Save settings* on the page writes the file. *Apply now* also restarts the
 hotspot with the new values in the session of the user signed in at the console,
 because the service that answers the web request runs as SYSTEM and cannot use
 their mobile hotspot API; without such a user the settings are still saved and
 the page reports why applying failed.
+
+Applying writes the chosen name, password, security and band to Windows' own
+hotspot configuration first and then starts the hotspot from it, so Windows
+Settings shows those values and does not call them a temporary configuration by
+an app. The engine reads the operational state rather than the asynchronous
+operation's status, because Windows PowerShell does not update that status even
+when the hotspot comes up. If a build refuses to change the saved
+configuration, the values are used for the current run instead; if that start is
+refused as well, the hotspot is started from the configuration Windows had
+already saved and the apply succeeds with a warning saying that the requested
+settings were not used.
+
+The *Hotspot* page also has *Start*, *Stop* and *Restart*. *Start* applies the
+saved settings only when the hotspot is stopped (clicking it while running just
+restores the "keep running" intent). *Stop* records that the hotspot should stay
+off before asking Windows to stop it, so the sign-in watchdog does not bring it
+back. *Restart* stops and then applies the saved settings. Some Windows builds
+never complete `StopTetheringAsync` while the Settings toggle stops the hotspot
+normally; when that happens the page reports the stop failure instead of
+pretending the hotspot stopped.
+
+*More settings* in the panel opens the *Hotspot* page, where the share source,
+broadcast adapter, idle turn-off, tethering priority, live configuration and
+connected-device details are available. The panel keeps the name, password,
+security, band and sign-in switch for quick changes.
+
+Windows always broadcasts the mobile hotspot name: the tethering API has no
+hidden-network setting and Windows Settings offers no such switch, so the name
+cannot be hidden from nearby devices. A neutral network name and a strong
+password are the available mitigations; the panel and the Hotspot page say so
+next to the settings.
+
+The API exposes more than the Settings page summarises, and the Hotspot page
+shows all of it: the full list of connected devices (MAC address and host
+names) instead of only a count, the configuration Windows is actually
+broadcasting, the sharing connection and broadcast adapter in use, and whether
+Windows is willing to tether at all. The same information is available without
+the page:
+
+```text
+zanhole-hotspot.exe --sources     list the connections the hotspot can share
+zanhole-hotspot.exe --adapters    list the Wi-Fi adapters it can broadcast from
+zanhole-hotspot.exe --clients     list connected devices (MAC and names)
+zanhole-hotspot.exe --current     print what Windows is broadcasting
+zanhole-hotspot.exe --capability  print tethering capability and idle setting
+```
 
 ## Icons
 

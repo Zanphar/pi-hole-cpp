@@ -19,6 +19,7 @@
 #include "zanhole/hotspot/engine.hpp"
 
 #include "zanhole/hotspot/config.hpp"
+#include "zanhole/folder_security.hpp"
 
 #include <iphlpapi.h>
 
@@ -31,7 +32,7 @@ namespace engine {
 namespace {
 
 constexpr wchar_t kEngineScript[] = LR"PS(param(
-    [ValidateSet('apply', 'stop', 'status', 'caps')][string]$Action = 'status',
+    [ValidateSet('apply', 'stop', 'status', 'caps', 'sources', 'adapters')][string]$Action = 'status',
     [string]$ConfigPath = ''
 )
 
@@ -58,17 +59,161 @@ function Read-HotspotConfig([string]$Path) {
     return $map
 }
 
-function Wait-TetheringOperation($Operation, [int]$Seconds, [switch]$NoResult) {
+# The values travel as one line each; a name must not be able to add a field.
+function Clean-Name([string]$Text) {
+    if ($null -eq $Text) { return '' }
+    return (($Text -replace '[|\r\n]', ' ').Trim())
+}
+
+function Get-CurrentProfile {
+    try { return [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile() }
+    catch { return $null }
+}
+
+# The share source is the adapter, not the Wi-Fi profile: Windows can have
+# several profiles on one adapter, and the connection that can be shared is the
+# one with internet access.
+function Get-SourceProfile([hashtable]$Settings, [switch]$AllowFallback) {
+    $wanted = ([string]$Settings['source']).Trim().ToLowerInvariant()
+    if ($wanted.Length -eq 0) { return Get-CurrentProfile }
+    $fallback = $null
+    try {
+        foreach ($candidate in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+            $adapter = $candidate.NetworkAdapter
+            if ($null -eq $adapter) { continue }
+            if (([string]$adapter.NetworkAdapterId).ToLowerInvariant() -ne $wanted) { continue }
+            if ($candidate.GetNetworkConnectivityLevel() -eq [Windows.Networking.Connectivity.NetworkConnectivityLevel]::InternetAccess) {
+                return $candidate
+            }
+            if ($null -eq $fallback) { $fallback = $candidate }
+        }
+    } catch { }
+    if ($AllowFallback) {
+        if ($null -ne $fallback) { return $fallback }
+        return Get-CurrentProfile
+    }
+    return $null
+}
+
+function Find-NetworkAdapter([string]$Id) {
+    $wanted = $Id.Trim().ToLowerInvariant()
+    if ($wanted.Length -eq 0) { return $null }
+    try {
+        foreach ($candidate in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+            $adapter = $candidate.NetworkAdapter
+            if ($null -ne $adapter -and ([string]$adapter.NetworkAdapterId).ToLowerInvariant() -eq $wanted) {
+                return $adapter
+            }
+        }
+    } catch { }
+    return $null
+}
+
+# CreateFromConnectionProfile(profile, adapter) is the overload that chooses the
+# private Wi-Fi adapter.  Without a saved choice Windows picks the adapter.
+function Get-Manager([hashtable]$Settings, [switch]$AllowFallback) {
+    $profile = Get-SourceProfile $Settings -AllowFallback:$AllowFallback
+    if ($null -eq $profile) { return $null }
+    $wantedAdapter = ([string]$Settings['adapter']).Trim()
+    if ($wantedAdapter.Length -gt 0) {
+        $adapter = Find-NetworkAdapter $wantedAdapter
+        if ($null -eq $adapter) {
+            if ($AllowFallback) {
+                return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
+            }
+            throw 'The selected Wi-Fi adapter is not available.'
+        }
+        try {
+            return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile, $adapter)
+        } catch {
+            if ($AllowFallback) {
+                return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
+            }
+            throw ('Windows refused the selected Wi-Fi adapter: ' + (($_.Exception.Message -replace "`r", ' ') -replace "`n", ' '))
+        }
+    }
+    return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
+}
+
+# These two lists are what Windows Settings offers as "Share my internet
+# connection from" and as the adapter that broadcasts.  They are emitted with
+# an index so several entries survive the key=value transport.
+function Write-Sources([int]$StartIndex) {
+    $index = $StartIndex
+    $seen = @{}
+    $defaultProfile = Get-CurrentProfile
+    $defaultId = ''
+    if ($null -ne $defaultProfile -and $null -ne $defaultProfile.NetworkAdapter) {
+        $defaultId = ([string]$defaultProfile.NetworkAdapter.NetworkAdapterId).ToLowerInvariant()
+    }
+    try {
+        foreach ($candidate in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+            $adapter = $candidate.NetworkAdapter
+            if ($null -eq $adapter) { continue }
+            if ($candidate.GetNetworkConnectivityLevel() -ne [Windows.Networking.Connectivity.NetworkConnectivityLevel]::InternetAccess) { continue }
+            $id = ([string]$adapter.NetworkAdapterId).ToLowerInvariant()
+            if ($seen.ContainsKey($id)) { continue }
+            $seen[$id] = $true
+            $kind = 'ethernet'
+            if ($candidate.IsWlanConnectionProfile) { $kind = 'wifi' }
+            elseif ($candidate.IsWwanConnectionProfile) { $kind = 'mobile' }
+            $current = 0
+            if ($id -eq $defaultId) { $current = 1 }
+            Emit ('source' + $index) ($id + '|' + $kind + '|' + $current + '|' + (Clean-Name $candidate.ProfileName))
+            $index++
+        }
+    } catch { }
+    return $index
+}
+
+function Write-Adapters([int]$StartIndex) {
+    $index = $StartIndex
+    $seen = @{}
+    $names = @{}
+    try {
+        foreach ($nic in Get-NetAdapter -Physical -ErrorAction Stop) {
+            if ($nic.InterfaceGuid) {
+                $guid = ([string]$nic.InterfaceGuid).Trim('{', '}').ToLowerInvariant()
+                $names[$guid] = $nic
+            }
+        }
+    } catch { }
+    try {
+        foreach ($candidate in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+            $adapter = $candidate.NetworkAdapter
+            if ($null -eq $adapter) { continue }
+            if ([int]$adapter.IanaInterfaceType -ne 71) { continue }
+            $id = ([string]$adapter.NetworkAdapterId).ToLowerInvariant()
+            if ($seen.ContainsKey($id)) { continue }
+            $seen[$id] = $true
+            $name = ''
+            if ($names.ContainsKey($id)) {
+                $name = [string]$names[$id].InterfaceDescription
+                if ($name.Length -eq 0) { $name = [string]$names[$id].Name }
+            }
+            if ($name.Length -eq 0) { $name = [string]$candidate.ProfileName }
+            Emit ('adapter' + $index) ($id + '|' + (Clean-Name $name))
+            $index++
+        }
+    } catch { }
+    return $index
+}
+
+# The async operation's status is not reported reliably from Windows
+# PowerShell (it can stay "started" although the hotspot is up), so success is
+# read from the state the hotspot actually reaches.
+function Wait-TetheringStarted([object]$Manager, [object]$Operation, [int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
-    while ([int]$Operation.Status -eq 0) {
-        if ((Get-Date) -gt $deadline) { throw 'Windows did not finish the request in time.' }
-        Start-Sleep -Milliseconds 150
+    while ((Get-Date) -lt $deadline) {
+        try {
+            if ([int]$Manager.TetheringOperationalState -eq 1) { return }
+        } catch { }
+        if ($null -ne $Operation -and [int]$Operation.Status -gt 1) {
+            throw ('Windows refused the request (0x{0:X8}).' -f $Operation.ErrorCode)
+        }
+        Start-Sleep -Milliseconds 250
     }
-    if ([int]$Operation.Status -ne 1) {
-        throw ('Windows refused the request (0x{0:X8}).' -f $Operation.ErrorCode)
-    }
-    if ($NoResult) { return $null }
-    return $Operation.GetResults()
+    throw 'Windows did not finish starting the hotspot in time.'
 }
 
 function Set-AccessPoint([object]$Target, [string]$Ssid, [string]$Passphrase, [string]$Band, [string]$Security) {
@@ -108,22 +253,20 @@ function New-AccessPoint([string]$Ssid, [string]$Passphrase, [string]$Band, [str
     return $target
 }
 
-# What Windows saves for later; some builds refuse to apply it.
-function Start-Persistent([object]$Manager, [string]$Ssid, [string]$Passphrase, [string]$Band, [string]$Security) {
-    $accessPoint = New-AccessPoint -Ssid $Ssid -Passphrase $Passphrase -Band $Band -Security $Security
-    $null = Wait-TetheringOperation ($Manager.ConfigureAccessPointAsync($accessPoint)) 30 -NoResult
-    $null = Wait-TetheringOperation $Manager.StartTetheringAsync() 45 -NoResult
-}
-
-# Windows 11 24H2 and later take the same fields for this session only.  A
-# refused or incomplete operation is thrown by Wait-TetheringOperation, so a
-# caller only has to catch.
-function Start-Session([object]$Manager, [string]$Ssid, [string]$Passphrase, [string]$Band, [string]$Security) {
-    if ([int]$Manager.TetheringOperationalState -ne 0) {
-        $null = Wait-TetheringOperation $Manager.StopTetheringAsync() 25 -NoResult
-    }
+# Windows 11 24H2 and later take the same fields for this run only.  Stopping
+# first is not attempted: on some builds StopTetheringAsync never completes,
+# while this start still takes over.
+function Start-Session([object]$Manager, [string]$Ssid, [string]$Passphrase, [string]$Band, [string]$Security, [string]$Performance) {
     $session = New-AccessPoint -Ssid $Ssid -Passphrase $Passphrase -Band $Band -Security $Security -Session
-    $null = Wait-TetheringOperation ($Manager.StartTetheringAsync($session)) 45 -NoResult
+    if ($Performance -eq 'tethering') {
+        try {
+            $session.PerformancePriority = [Windows.Networking.NetworkOperators.TetheringWiFiPerformancePriority]::TetheringOverStation
+        } catch {
+            throw 'This version of Windows cannot prioritise tethering for this run.'
+        }
+    }
+    $operation = $Manager.StartTetheringAsync($session)
+    Wait-TetheringStarted $Manager $operation 20
 }
 
 function Get-ActiveSsid([object]$Manager) {
@@ -161,23 +304,40 @@ try {
         exit 0
     }
 
-    $profile = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
+    $settings = Read-HotspotConfig $ConfigPath
+
+    if ($Action -eq 'sources') {
+        $null = Write-Sources 0
+        exit 0
+    }
+    if ($Action -eq 'adapters') {
+        $null = Write-Adapters 0
+        exit 0
+    }
+
+    # Status and stop use the default connection when a saved share source is
+    # away.  Apply is strict below, so a saved choice is never silently swapped.
+    $profile = Get-SourceProfile $settings -AllowFallback
     $manager = $null
     $managerError = ''
     if ($null -ne $profile) {
         # A profile Windows cannot tether (a tunnel or a virtual adapter, for
         # instance) is refused here rather than when tethering starts.
         try {
-            $manager = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
+            $manager = Get-Manager $settings -AllowFallback
         } catch {
-            $managerError = ($_.Exception.Message -replace 'Exception calling .*?argument\(s\): ', '')
+            $managerError = (($_.Exception.Message -replace "`r", ' ') -replace "`n", ' ')
         }
     }
 
     if ($Action -eq 'status') {
         if ($null -eq $manager) {
-            Emit 'state' 0
+            Emit 'state' 3
             Emit 'no_network' 1
+            if ($managerError.Length -gt 0) { Emit 'manager_error' $managerError }
+            $null = Write-Sources 0
+            $null = Write-Adapters 0
+            try { Emit 'auto_off' ([bool][Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::IsNoConnectionsTimeoutEnabled()) } catch { }
             exit 0
         }
         Emit 'state' ([int]$manager.TetheringOperationalState)
@@ -185,15 +345,59 @@ try {
         try { Emit 'clients' ([int]$manager.ClientCount) } catch { Emit 'clients' 0 }
         try { Emit 'maxclients' ([int]$manager.MaxClientCount) } catch { Emit 'maxclients' 0 }
         try {
-            $current = $manager.CurrentAccessPointConfiguration
-            if ($null -ne $current) { Emit 'ssid' $current.Ssid }
+            $current = $manager.GetCurrentAccessPointConfiguration()
+            if ($null -ne $current) {
+                Emit 'ssid' ([string]$current.Ssid)
+                Emit 'live_ssid' ([string]$current.Ssid)
+                $bandToken = @{ 'TwoPointFourGigahertz' = '2.4'; 'FiveGigahertz' = '5'; 'SixGigahertz' = '6' }[[string]$current.Band]
+                if ($bandToken) { Emit 'live_band' $bandToken }
+                $authToken = @{ 'Wpa2' = 'wpa2'; 'Wpa3' = 'wpa3'; 'Wpa3TransitionMode' = 'wpa3transition' }[[string]$current.AuthenticationKind]
+                if ($authToken) { Emit 'live_auth' $authToken }
+            }
         } catch { }
+        $clientIndex = 0
+        try {
+            foreach ($client in $manager.GetTetheringClients()) {
+                $hosts = ''
+                try { $hosts = (@($client.HostNames) -join ';') } catch { }
+                Emit ('client' + $clientIndex) (([string]$client.MacAddress) + '|' + (Clean-Name $hosts))
+                $clientIndex++
+            }
+        } catch { }
+        try { Emit 'auto_off' ([bool][Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::IsNoConnectionsTimeoutEnabled()) } catch { }
+        try { Emit 'capability' ([string][Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::GetTetheringCapabilityFromConnectionProfile($profile)) } catch { }
+        if ($null -ne $profile) {
+            Emit 'source' ([string]$profile.NetworkAdapter.NetworkAdapterId)
+            Emit 'source_name' (Clean-Name $profile.ProfileName)
+        }
+        $wantedAdapter = ([string]$settings['adapter']).Trim()
+        if ($wantedAdapter.Length -gt 0) {
+            Emit 'adapter' $wantedAdapter
+            try {
+                $nic = Get-NetAdapter -InterfaceGuid ('{' + $wantedAdapter + '}') -ErrorAction Stop
+                Emit 'adapter_name' (Clean-Name ([string]$nic.InterfaceDescription))
+            } catch { }
+        }
+        $null = Write-Sources 0
+        $null = Write-Adapters 0
         exit 0
     }
 
     if ($Action -eq 'stop') {
-        if ($null -ne $manager -and [int]$manager.TetheringOperationalState -ne 0) {
-            $null = Wait-TetheringOperation $manager.StopTetheringAsync() 25 -NoResult
+        if ($null -eq $manager) {
+            Emit 'state' 0
+            exit 0
+        }
+        if ([int]$manager.TetheringOperationalState -ne 0) {
+            try { $null = $manager.StopTetheringAsync() } catch { }
+            $deadline = (Get-Date).AddSeconds(20)
+            while ([int]$manager.TetheringOperationalState -ne 0 -and (Get-Date) -lt $deadline) {
+                Start-Sleep -Milliseconds 250
+            }
+        }
+        if ([int]$manager.TetheringOperationalState -ne 0) {
+            Emit 'error' 'Windows did not stop the hotspot; it may now report Unknown. Start or the Windows Settings toggle recovers it.'
+            exit 1
         }
         Emit 'state' 0
         exit 0
@@ -224,56 +428,128 @@ try {
         throw 'The password must be between 8 and 63 characters.'
     }
 
-    if ($null -eq $manager) {
-        if ($managerError.Length -gt 0) {
-            Emit 'error' ('This computer has no connection Windows can share. ' + $managerError)
+    # Apply honours the saved share source: if it is away, the user is told
+    # instead of the hotspot silently sharing a different connection.
+    $profile = Get-SourceProfile $settings
+    if ($null -eq $profile) {
+        if (([string]$settings['source']).Length -gt 0) {
+            Emit 'error' 'The sharing connection selected in the settings is not connected.'
         } else {
             Emit 'error' 'This computer has no internet connection to share.'
         }
         exit 2
     }
-
-    if ([int]$manager.TetheringOperationalState -ne 0) {
-        $null = Wait-TetheringOperation $manager.StopTetheringAsync() 25 -NoResult
-    }
-
-    $failure = ''
-    $started = $false
-
     try {
-        Start-Persistent -Manager $manager -Ssid $ssid -Passphrase $passphrase -Band $band -Security $security
-        $started = $true
+        $manager = Get-Manager $settings
     } catch {
-        $failure = $_.Exception.Message
+        Emit 'error' (($_.Exception.Message -replace "`r", ' ') -replace "`n", ' ')
+        exit 2
+    }
+    if ($null -eq $manager) {
+        Emit 'error' 'This computer has no internet connection to share.'
+        exit 2
     }
 
-    $activeSsid = Get-ActiveSsid $manager
+    # The Windows Settings "automatically turn off" choice is a machine-wide
+    # switch, not part of the access point configuration.
+    $autoOff = ([string]$settings['auto_off']).ToLowerInvariant()
+    if ($autoOff -eq 'on' -or $autoOff -eq 'off') {
+        try {
+            $wantedTimeout = ($autoOff -eq 'on')
+            if ($wantedTimeout) {
+                [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::EnableNoConnectionsTimeout()
+            } else {
+                [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::DisableNoConnectionsTimeout()
+            }
+            # The synchronous call returns before the machine-wide setting has
+            # changed, so report success only once Windows agrees.
+            $timeoutDeadline = (Get-Date).AddSeconds(4)
+            do {
+                Start-Sleep -Milliseconds 250
+                $timeoutNow = [bool][Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::IsNoConnectionsTimeoutEnabled()
+            } while ($timeoutNow -ne $wantedTimeout -and (Get-Date) -lt $timeoutDeadline)
+            if ($timeoutNow -ne $wantedTimeout) {
+                throw 'Windows did not change the idle turn-off setting.'
+            }
+            Emit 'auto_off_set' 1
+        } catch {
+            Emit 'auto_off_error' (($_.Exception.Message -replace "`r", ' ') -replace "`n", ' ')
+        }
+    }
+    $performance = ([string]$settings['performance']).ToLowerInvariant()
+    $usePerformance = ($performance -eq 'tethering')
+
+    $saveError = ''
+    $startError = ''
+    $lastError = ''
+    $started = $false
+    $saved = $false
+
+    # Windows Settings shows the configuration Windows saved.  Store the values
+    # before starting (re-applying briefly reconfigures a running hotspot, and
+    # the start below brings it back) and then start from that configuration;
+    # that is what makes Settings keep the name and password instead of calling
+    # them a temporary configuration by an app.  The save is asynchronous and
+    # its status is not reported by Windows PowerShell, so give it a moment.
+    try {
+        $accessPoint = New-AccessPoint -Ssid $ssid -Passphrase $passphrase -Band $band -Security $security
+        $null = $manager.ConfigureAccessPointAsync($accessPoint)
+        Start-Sleep -Seconds 2
+        $saved = $true
+        Emit 'saved' 1
+    } catch {
+        $saveError = $_.Exception.Message
+        Emit 'save_error' (($_.Exception.Message -replace "`r", ' ') -replace "`n", ' ')
+    }
+
+    # Only start from the saved configuration when it was stored.  A refused
+    # save goes straight to the per-run form, rather than starting the old
+    # configuration and reconfiguring a hotspot that is already broadcasting.
+    if ($saved -and -not $usePerformance) {
+        try {
+            $operation = $manager.StartTetheringAsync()
+            Wait-TetheringStarted $manager $operation 20
+            $started = $true
+        } catch {
+            $startError = $_.Exception.Message
+        }
+    }
 
     if (-not $started) {
         try {
-            Start-Session -Manager $manager -Ssid $ssid -Passphrase $passphrase -Band $band -Security $security
-            $activeSsid = Get-ActiveSsid $manager
+            Start-Session -Manager $manager -Ssid $ssid -Passphrase $passphrase -Band $band -Security $security -Performance $performance
+            $started = $true
+            if ($usePerformance) { Emit 'performance' 1 }
         } catch {
-            if ($failure.Length -gt 0) { throw ($failure + ' ' + $_.Exception.Message) }
-            throw $_.Exception.Message
-        }
-    } elseif ($activeSsid.Length -gt 0 -and $activeSsid -ne $ssid) {
-        # Windows started the hotspot but kept its own saved name.  Try the
-        # per-session form, and put the running hotspot back if that is
-        # refused; the mismatch is reported as ssid_match=false below.
-        try {
-            Start-Session -Manager $manager -Ssid $ssid -Passphrase $passphrase -Band $band -Security $security
-            $activeSsid = Get-ActiveSsid $manager
-        } catch {
-            try {
-                if ([int]$manager.TetheringOperationalState -eq 0) {
-                    $null = Wait-TetheringOperation $manager.StartTetheringAsync() 45 -NoResult
-                }
-            } catch { }
-            $activeSsid = Get-ActiveSsid $manager
+            if ($startError.Length -gt 0) { $startError += ' ' + $_.Exception.Message }
+            else { $startError = $_.Exception.Message }
         }
     }
 
+    # The requested settings could not be saved and the per-run form was
+    # refused.  Start whatever Windows has saved rather than failing, and let
+    # the caller report that the requested settings were not used.
+    $fallback = $false
+    if (-not $started) {
+        try {
+            $operation = $manager.StartTetheringAsync()
+            Wait-TetheringStarted $manager $operation 20
+            $started = $true
+            $fallback = -not $saved
+        } catch {
+            $lastError = $_.Exception.Message
+        }
+    }
+
+    if (-not $started) {
+        $details = @($saveError, $startError, $lastError) | Where-Object { $_.Length -gt 0 }
+        if (@($details).Count -eq 0) { throw 'Windows did not start the hotspot.' }
+        throw ($details -join ' ')
+    }
+
+    if ($fallback) { Emit 'fallback' 1 }
+
+    $activeSsid = Get-ActiveSsid $manager
     Emit 'state' ([int]$manager.TetheringOperationalState)
     Emit 'ssid' $activeSsid
     # An unreadable name is not a mismatch: an adapter in access point mode does
@@ -339,7 +615,7 @@ std::wstring field_text(const std::map<std::string, std::string>& fields, const 
 bool field_bool(const std::map<std::string, std::string>& fields, const char* key, bool fallback) {
     const auto it = fields.find(key);
     if (it == fields.end() || it->second.empty()) return fallback;
-    return it->second == "True" || it->second == "true";
+    return it->second == "1" || it->second == "True" || it->second == "true";
 }
 
 bool field_present(const std::map<std::string, std::string>& fields, const char* key) {
@@ -350,6 +626,7 @@ bool field_present(const std::map<std::string, std::string>& fields, const char*
 State state_from(int value) {
     if (value == 1) return State::On;
     if (value == 2) return State::Transitioning;
+    if (value == 3) return State::Unknown;
     return State::Off;
 }
 
@@ -361,6 +638,35 @@ Status status_from(const std::map<std::string, std::string>& fields) {
     status.ssid = field_text(fields, "ssid");
     status.ssid_match = field_bool(fields, "ssid_match", true);
     status.no_network = field_int(fields, "no_network", 0) != 0;
+    status.live_ssid = field_text(fields, "live_ssid");
+    status.live_band = field_text(fields, "live_band");
+    status.live_auth = field_text(fields, "live_auth");
+    status.auto_off = field_bool(fields, "auto_off", false);
+    status.capability = field_text(fields, "capability");
+    status.source = field_text(fields, "source");
+    status.source_name = field_text(fields, "source_name");
+    status.adapter = field_text(fields, "adapter");
+    status.adapter_name = field_text(fields, "adapter_name");
+
+    for (int index = 0;; ++index) {
+        const std::string key = "client" + std::to_string(index);
+        if (!field_present(fields, key.c_str())) break;
+        const std::string value = fields.at(key);
+        const std::size_t bar = value.find('|');
+        TetheringClient client;
+        client.mac = trim(widen(bar == std::string::npos ? value : value.substr(0, bar)));
+        const std::string hosts = bar == std::string::npos ? std::string() : value.substr(bar + 1);
+        std::size_t start = 0;
+        while (start <= hosts.size()) {
+            const std::size_t end = hosts.find(';', start);
+            const std::wstring host = trim(widen(hosts.substr(
+                start, end == std::string::npos ? std::string::npos : end - start)));
+            if (!host.empty()) client.hosts.push_back(host);
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+        status.client_list.push_back(std::move(client));
+    }
     return status;
 }
 
@@ -368,16 +674,31 @@ bool ensure_script(std::wstring& error);
 
 bool run_engine(const std::wstring& action, std::map<std::string, std::string>& fields,
                 std::wstring& error, const std::string& input = {}) {
-    if (!ensure_script(error)) return false;
+    // One engine action at a time, even when the watchdog and the window race.
+    // The lock also covers sealing and writing the script, so another action
+    // cannot execute a script that is being replaced.
+    HANDLE guard = CreateMutexW(nullptr, FALSE, L"Global\\HotspotControlEngine");
+    if (guard && WaitForSingleObject(guard, 90000) == WAIT_TIMEOUT) {
+        CloseHandle(guard);
+        error = L"Another hotspot change is still running. Try again in a moment.";
+        return false;
+    }
+    if (!ensure_script(error)) {
+        if (guard) {
+            ReleaseMutex(guard);
+            CloseHandle(guard);
+        }
+        return false;
+    }
 
     std::wstring command = L"\"" + powershell_path() + L"\" -NoProfile -NonInteractive "
                            L"-ExecutionPolicy Bypass -File \"" +
                            script_path() + L"\" -Action " + action;
-    if (action == L"apply") command += L" -ConfigPath \"" + hotspot::config_path() + L"\"";
+    // Status also needs the saved source and adapter so it can report which
+    // connection and Wi-Fi adapter the settings select.
+    if (action == L"apply" || action == L"status")
+        command += L" -ConfigPath \"" + hotspot::config_path() + L"\"";
 
-    // One apply at a time, even when the watchdog and the window race.
-    HANDLE guard = CreateMutexW(nullptr, FALSE, L"Global\\HotspotControlEngine");
-    if (guard) WaitForSingleObject(guard, 90000);
     const RunResult run = run_capture(command, action == L"apply" ? 75000 : 30000, input);
     if (guard) {
         ReleaseMutex(guard);
@@ -431,8 +752,56 @@ std::wstring netsh_ssid() {
 
 bool ensure_script(std::wstring& error) {
     if (!ensure_data_dir(error)) return false;
-    const std::string contents = narrow(kEngineScript);
+
+    const bool elevated = is_elevated();
+    const std::wstring dir = data_dir();
     const std::wstring path = script_path();
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+
+    // The script is code this program runs, so the folder and the file itself
+    // are sealed before either is written or executed.  Sealing needs
+    // WRITE_DAC, which a read-only command run by a normal user does not have;
+    // it verifies the existing DACL instead and refuses a weak folder or file
+    // rather than executing code another user could replace.
+    if (elevated) {
+        if (!zanhole::restrict_folder_to_administrators(dir, true)) {
+            error = L"Could not restrict " + dir + L" to administrators";
+            return false;
+        }
+    } else if (attributes == INVALID_FILE_ATTRIBUTES) {
+        error = L"Administrator rights are required to create the hotspot engine script.";
+        return false;
+    }
+    if (attributes != INVALID_FILE_ATTRIBUTES) {
+        if ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            error = L"Could not replace " + path + L": it is a directory";
+            return false;
+        }
+        if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+            // A link can point at a file another user controls, and sealing the
+            // link does not seal its target.
+            if (!elevated) {
+                error = L"The hotspot engine script is not a regular file.";
+                return false;
+            }
+            if (!DeleteFileW(path.c_str())) {
+                error = L"Could not replace " + path + L": " + error_text(GetLastError());
+                return false;
+            }
+        } else if (elevated) {
+            if (!zanhole::restrict_file_to_administrators(path, true)) {
+                error = L"Could not restrict " + path + L" to administrators";
+                return false;
+            }
+        } else if (!zanhole::is_restricted_to_administrators(dir, true) ||
+                   !zanhole::is_restricted_to_administrators(path, true)) {
+            error = L"The hotspot engine script is not restricted to administrators. "
+                    L"Open the Hotspot panel to repair it.";
+            return false;
+        }
+    }
+
+    const std::string contents = narrow(kEngineScript);
 
     const std::string existing = [] (const std::wstring& file) {
         std::string data;
@@ -449,6 +818,10 @@ bool ensure_script(std::wstring& error) {
     }(path);
 
     if (existing == contents) return true;
+    if (!elevated) {
+        error = L"Administrator rights are required to update the hotspot engine script.";
+        return false;
+    }
 
     HANDLE handle = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                                 FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -479,6 +852,49 @@ ApplyResult apply(const Config& config) {
     }
     result.ok = true;
     result.status = status_from(fields);
+    if (field_present(fields, "saved")) {
+        log_line(L"engine: saved the hotspot for Windows Settings");
+    } else if (field_present(fields, "save_error")) {
+        // The hotspot runs; only Windows' own copy of the settings is missing,
+        // so this is a warning rather than a failed apply.
+        const std::wstring note =
+            L"Windows did not save the network name and password for its own Settings: " +
+            field_text(fields, "save_error");
+        if (!result.warning.empty()) result.warning += L"; ";
+        result.warning += note;
+        log_line(L"engine: " + note);
+    }
+    if (field_present(fields, "fallback")) {
+        // Neither the saved nor the per-run configuration worked, so Windows was
+        // asked to start whatever it still had; the hotspot is up, with the old
+        // values rather than the ones just requested.
+        const std::wstring note =
+            L"Windows could not use the requested settings for this run, so the hotspot is "
+            L"running with the configuration it had already saved";
+        if (!result.warning.empty()) result.warning += L"; ";
+        result.warning += note;
+        log_line(L"engine: " + note);
+    }
+    if (field_present(fields, "auto_off_error")) {
+        const std::wstring note =
+            L"Windows could not change the idle turn-off setting: " +
+            field_text(fields, "auto_off_error");
+        if (!result.warning.empty()) result.warning += L"; ";
+        result.warning += note;
+        log_line(L"engine: " + note);
+    }
+    if (config.performance == L"tethering") {
+        // PerformancePriority is a per-session field: it cannot be saved with
+        // the access point, so it only exists while this start is in effect.
+        const std::wstring note = field_present(fields, "performance")
+            ? L"The tethering priority applies to this run only; Windows Settings may show "
+              L"the hotspot as temporarily configured"
+            : L"Windows did not apply the tethering priority; the hotspot is using its normal "
+              L"priority";
+        if (!result.warning.empty()) result.warning += L"; ";
+        result.warning += note;
+        log_line(L"engine: " + note);
+    }
     log_line(L"engine: applied \"" + config.ssid + L"\" (" + security_label(config.security) + L", " +
              band_label(config.band) + L")");
     return result;
@@ -515,6 +931,51 @@ bool query_caps(Caps& caps) {
     caps.auth_wpa2 = field_bool(fields, "auth_wpa2", true);
     caps.auth_wpa3transition = field_bool(fields, "auth_wpa3transition", true);
     caps.auth_wpa3 = field_bool(fields, "auth_wpa3", true);
+    return true;
+}
+
+bool query_sources(std::vector<Source>& sources, std::wstring& error) {
+    std::map<std::string, std::string> fields;
+    if (!run_engine(L"sources", fields, error)) return false;
+    sources.clear();
+    for (int index = 0;; ++index) {
+        const std::string key = "source" + std::to_string(index);
+        if (!field_present(fields, key.c_str())) break;
+        const std::string value = fields.at(key);
+        std::size_t start = 0;
+        std::vector<std::string> parts;
+        while (start <= value.size()) {
+            const std::size_t end = value.find('|', start);
+            parts.push_back(value.substr(start, end == std::string::npos ? std::string::npos
+                                                                        : end - start));
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+        if (parts.size() < 4) continue;
+        Source source;
+        source.id = widen(parts[0]);
+        source.kind = widen(parts[1]);
+        source.current = parts[2] == "1";
+        source.name = widen(parts[3]);
+        sources.push_back(std::move(source));
+    }
+    return true;
+}
+
+bool query_adapters(std::vector<Adapter>& adapters, std::wstring& error) {
+    std::map<std::string, std::string> fields;
+    if (!run_engine(L"adapters", fields, error)) return false;
+    adapters.clear();
+    for (int index = 0;; ++index) {
+        const std::string key = "adapter" + std::to_string(index);
+        if (!field_present(fields, key.c_str())) break;
+        const std::string value = fields.at(key);
+        const std::size_t bar = value.find('|');
+        Adapter adapter;
+        adapter.id = widen(bar == std::string::npos ? value : value.substr(0, bar));
+        adapter.name = widen(bar == std::string::npos ? std::string() : value.substr(bar + 1));
+        adapters.push_back(std::move(adapter));
+    }
     return true;
 }
 

@@ -1546,12 +1546,40 @@ void test_local_records_api() {
           "the deleted lease is removed from the lease file");
 
     // The Clients page offers devices from /api/clients/_suggestions, so that
-    // list has to contain every device the network table knows about - not only
-    // the ones that happen to have sent a query to Zan-hole.
+    // list has to contain every client device the network table knows about -
+    // but not this machine's own addresses, loopback or a gateway.
+    QueryRecord self_query;
+    self_query.timestamp = now;
+    self_query.domain = "self-check.lan";
+    self_query.client = "127.0.0.1";
+    self_query.type = "A";
+    self_query.status = "forwarded";
+    append_history_record(state, self_query);
+
     const std::string devices_body = body_of("/api/network/devices");
     const std::string suggestions_body = body_of("/api/clients/_suggestions");
+    const std::string gateway_body = body_of("/api/network/gateway");
     const std::string ip_key = "\"ip\":\"";
     const std::string suggestion_key = "\"hwaddr\":\"IP-";
+
+    std::vector<std::string> non_client_addresses;
+    for (const auto& adapter : platform::network_adapters())
+        for (const auto& address : adapter.addresses) non_client_addresses.push_back(address);
+    const std::string gateway_key = "\"address\":\"";
+    std::size_t gateway_at = gateway_body.find(gateway_key);
+    while (gateway_at != std::string::npos) {
+        const std::size_t start = gateway_at + gateway_key.size();
+        const std::size_t end = gateway_body.find('"', start);
+        if (end == std::string::npos) break;
+        non_client_addresses.push_back(gateway_body.substr(start, end - start));
+        gateway_at = gateway_body.find(gateway_key, end);
+    }
+    auto is_non_client_address = [&](const std::string& ip) {
+        if (ip.rfind("127.", 0) == 0 || ip == "::1" || ip == "0.0.0.0" || ip == "::") return true;
+        return std::find(non_client_addresses.begin(), non_client_addresses.end(), ip) !=
+               non_client_addresses.end();
+    };
+
     std::size_t at = devices_body.find(ip_key);
     std::size_t compared = 0;
     std::size_t missing = 0;
@@ -1560,14 +1588,20 @@ void test_local_records_api() {
         const std::size_t end = devices_body.find('"', start);
         if (end == std::string::npos) break;
         const std::string ip = devices_body.substr(start, end - start);
+        at = devices_body.find(ip_key, end);
+        if (is_non_client_address(ip)) continue;
         ++compared;
         if (suggestions_body.find(suggestion_key + ip + "\"") == std::string::npos) ++missing;
-        at = devices_body.find(ip_key, end);
     }
     check(missing == 0,
-          "every address in the network table is offered as a client suggestion");
+          "every client address in the network table is offered as a client suggestion");
     check(compared == 0 || suggestions_body.find(suggestion_key) != std::string::npos,
           "the client suggestion list is built from the network devices");
+    check(suggestions_body.find(suggestion_key + "127.0.0.1\"") == std::string::npos,
+          "loopback is not offered as a client suggestion");
+    for (const auto& address : non_client_addresses)
+        check(suggestions_body.find(suggestion_key + address + "\"") == std::string::npos,
+              "a local or gateway address is not offered as a client suggestion: " + address);
     // An entry keyed by an interface is written with a leading colon, so the
     // add form can offer one for every adapter this machine has.
     bool real_adapter = false;
@@ -1591,6 +1625,9 @@ void test_local_records_api() {
     check(suggestions_body.find("\"hwaddr\":\"IP-192.0.2.11\",\"names\":\"mysite.lan\"") !=
               std::string::npos,
           "a Local DNS Record address is offered with its name");
+    const auto clients_script = web_asset("scripts/js/groups-clients.js");
+    check(clients_script && clients_script->find("data-hostname") != std::string::npos,
+          "the Known clients selection carries its hostname into the Name field");
 
     // Diagnostics: every rule Zan-hole installs is listed, whether or not this
     // machine has it, so a missing rule is visible instead of silent.
@@ -2007,6 +2044,22 @@ void test_hotspot_config_api() {
           "the Hotspot page is served at /admin/hotspot");
     check(page.body.find("hotspot.js") != std::string::npos,
           "the Hotspot page loads its script");
+    check(page.body.find("id=\"hotspot-start\"") != std::string::npos &&
+              page.body.find("id=\"hotspot-stop\"") != std::string::npos &&
+              page.body.find("id=\"hotspot-restart\"") != std::string::npos,
+          "the Hotspot page has Start, Stop and Restart controls");
+    check(page.body.find("ms-settings:network-mobilehotspot") != std::string::npos,
+          "the Hotspot page links to Mobile hotspot settings");
+    check(page.body.find("reporting Unknown") != std::string::npos &&
+              page.body.find("Settings toggle recovers it") != std::string::npos,
+          "the Hotspot page explains the Unknown state and recovery");
+
+    auto bad_control = call("POST", "/api/hotspot/control", R"json({"action":"explode"})json");
+    check(bad_control.transport_ok() && bad_control.status == 400,
+          "an unknown hotspot control action is refused");
+    auto no_control = call("POST", "/api/hotspot/control", R"json({})json");
+    check(no_control.transport_ok() && no_control.status == 400,
+          "a hotspot control request without an action is refused");
 
     // A fresh setup has no password to write, so it is refused before anything
     // is created.
@@ -2044,6 +2097,36 @@ void test_hotspot_config_api() {
     check(!blob.empty() && hotspot_decrypt_password(blob) == "fresh setup password",
           "the saved password decrypts the way the panel reads it");
 
+    // The advanced choices are accepted as a group and stored with the rest.
+    auto advanced = call(
+        "POST", "/api/hotspot/config",
+        R"json({"ssid":"Zan-hole Test","source":"80d6e870-eaf8-49aa-8c5b-037a703375e8","adapter":"66de96f7-5edc-44d3-ba2d-5880aca30df9","auto_off":"on","performance":"tethering"})json");
+    check(advanced.transport_ok() && advanced.status == 200,
+          "the advanced hotspot choices are saved");
+    text = fsx::read_file(hotspot_file);
+    check(text && text->find("source=80d6e870-eaf8-49aa-8c5b-037a703375e8") !=
+                      std::string::npos,
+          "the share source is stored");
+    check(text && text->find("adapter=66de96f7-5edc-44d3-ba2d-5880aca30df9") !=
+                      std::string::npos,
+          "the broadcast adapter is stored");
+    check(text && text->find("auto_off=on") != std::string::npos,
+          "the idle turn-off choice is stored");
+    check(text && text->find("performance=tethering") != std::string::npos,
+          "the tethering priority is stored");
+    check(call("POST", "/api/hotspot/config", R"json({"source":"not-a-guid"})json").status ==
+              400,
+          "an invalid share source is refused");
+    check(call("POST", "/api/hotspot/config", R"json({"adapter":"not-a-guid"})json").status ==
+              400,
+          "an invalid broadcast adapter is refused");
+    check(call("POST", "/api/hotspot/config", R"json({"auto_off":"sometimes"})json").status ==
+              400,
+          "an unknown idle turn-off choice is refused");
+    check(call("POST", "/api/hotspot/config", R"json({"performance":"fast"})json").status ==
+              400,
+          "an unknown tethering priority is refused");
+
     auto report = call("GET", "/api/diagnostics/hotspot");
     check(report.transport_ok() && report.status == 200,
           "the hotspot report can be read");
@@ -2056,6 +2139,11 @@ void test_hotspot_config_api() {
     // CMake builds the component beside this test binary before it runs.
     check(report.body.find(R"("installed":true)") != std::string::npos,
           "the report finds the Hotspot component built beside FTL");
+    check(report.body.find(R"("sources":[)") != std::string::npos &&
+              report.body.find(R"("adapters":[)") != std::string::npos,
+          "the report lists sharing sources and broadcast adapters");
+    check(report.body.find(R"("client_list":[)") != std::string::npos,
+          "the report lists connected-device details");
 
     // A blank password means "keep the saved one", and the save still replaces
     // a folder list an administrator widened.

@@ -263,6 +263,18 @@ Config load_config() {
             }
         } else if (iequals(key, L"autostart")) {
             config.autostart = value == L"1" || iequals(value, L"true");
+        } else if (iequals(key, L"source")) {
+            config.source = value;
+        } else if (iequals(key, L"adapter")) {
+            config.adapter = value;
+        } else if (iequals(key, L"auto_off")) {
+            if (iequals(value, L"keep") || iequals(value, L"on") || iequals(value, L"off")) {
+                config.auto_off = value;
+            }
+        } else if (iequals(key, L"performance")) {
+            if (iequals(value, L"default") || iequals(value, L"tethering")) {
+                config.performance = value;
+            }
         }
     }
 
@@ -326,6 +338,10 @@ bool save_config(const Config& config, std::wstring& error) {
     text += L"security=" + config.security + L"\r\n";
     text += L"band=" + config.band + L"\r\n";
     text += L"autostart=" + std::wstring(config.autostart ? L"1" : L"0") + L"\r\n";
+    if (!config.source.empty()) text += L"source=" + config.source + L"\r\n";
+    if (!config.adapter.empty()) text += L"adapter=" + config.adapter + L"\r\n";
+    text += L"auto_off=" + config.auto_off + L"\r\n";
+    text += L"performance=" + config.performance + L"\r\n";
 
     std::string bytes("\xEF\xBB\xBF", 3);  // BOM so Windows PowerShell reads UTF-8 correctly
     bytes += narrow(text);

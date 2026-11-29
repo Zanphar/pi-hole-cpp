@@ -12,6 +12,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <commctrl.h>
+#include <shellapi.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
 
@@ -83,6 +84,7 @@ enum : int {
     kHitStop = 2,
     kHitAutostart = 3,
     kHitReveal = 4,
+    kHitAdvanced = 5,
     kHitSecurityFirst = 100,
     kHitBandFirst = 200,
 };
@@ -159,9 +161,11 @@ struct App {
     RectF security_row;
     RectF band_row;
     RectF channel_info;
+    RectF broadcast_note;
     RectF reveal_button;
     RectF apply_button;
     RectF stop_button;
+    RectF advanced_button;
     RectF activity_rect;
     RectF checkbox;
 
@@ -325,7 +329,7 @@ void layout(App& app) {
     y += SF(app, 82);
 
     const float row_height = SF(app, 34);
-    const float row_step = SF(app, 52);
+    const float row_step = SF(app, 48);
 
     app.broadcast_card = RectF(card_x, y, card_w, SF(app, 316));
     const float inner_x = card_x + SF(app, 20);
@@ -339,6 +343,8 @@ void layout(App& app) {
     app.security_row = RectF(control_x, row_y + row_step * 2, control_width, row_height);
     app.band_row = RectF(control_x, row_y + row_step * 3, control_width, row_height);
     app.channel_info = RectF(control_x, row_y + row_step * 4, control_width, row_height);
+    app.broadcast_note = RectF(control_x, app.channel_info.Y + row_height + SF(app, 4),
+                               control_width, SF(app, 18));
 
     app.ssid_field = app.ssid_row;
     app.pass_field = RectF(app.pass_row.X, app.pass_row.Y, app.pass_row.Width - SF(app, 72),
@@ -384,6 +390,7 @@ void layout(App& app) {
     app.apply_button = RectF(width - margin - SF(app, 176), buttons_y, SF(app, 176), SF(app, 44));
     app.stop_button = RectF(app.apply_button.X - SF(app, 12) - SF(app, 120), buttons_y, SF(app, 120),
                             SF(app, 44));
+    app.advanced_button = RectF(card_x, buttons_y, SF(app, 150), SF(app, 44));
     app.activity_rect = RectF(card_x, buttons_y + SF(app, 56), card_w, SF(app, 40));
 
     app.hits.clear();
@@ -392,6 +399,7 @@ void layout(App& app) {
                               app.autostart_card.Height)});
     app.hits.push_back({kHitApply, app.apply_button});
     app.hits.push_back({kHitStop, app.stop_button});
+    app.hits.push_back({kHitAdvanced, app.advanced_button});
     app.hits.push_back({kHitReveal, app.reveal_button});
     for (const auto& segment : app.segments) app.hits.push_back({segment.hit, segment.rect});
 
@@ -564,6 +572,9 @@ void paint(App& app, Graphics& g, int width, int height) {
     // picker that would change nothing.
     draw_text(g, L"Windows chooses the channel for the band you pick.", app.f_small,
               app.channel_info, kMuted, Gdiplus::StringAlignmentNear);
+    draw_text(g, L"Windows always broadcasts the network name, so it cannot be hidden.",
+              app.f_small, app.broadcast_note, kMuted, Gdiplus::StringAlignmentNear,
+              Gdiplus::StringAlignmentNear);
 
     // --- connection card ---
     paint_card(g, app.connection_card);
@@ -606,6 +617,8 @@ void paint(App& app, Graphics& g, int width, int height) {
                  app.hover == kHitApply);
     paint_button(g, app.stop_button, L"Stop", app.f_button, false, stop_enabled,
                  stop_enabled && app.hover == kHitStop);
+    paint_button(g, app.advanced_button, L"More settings", app.f_button, false, true,
+                 app.hover == kHitAdvanced);
 
     {
         const float dot = SF(app, 6);
@@ -768,6 +781,9 @@ void begin_apply(const std::shared_ptr<App>& app) {
             app->upstream_at = GetTickCount64();
         }
         app->last_error = result.error;
+        // The kMsgApplied handler appends this to a successful result; a stale
+        // note from an earlier apply is replaced by the current one.
+        app->warning = result.warning;
         HWND hwnd = app->window_gone ? nullptr : app->hwnd;
         if (hwnd) PostMessageW(hwnd, kMsgApplied, 0, 0);
     });
@@ -864,6 +880,13 @@ void handle_hit(const std::shared_ptr<App>& app, int id) {
             break;
         case kHitReveal:
             toggle_password(*app);
+            break;
+        case kHitAdvanced:
+            // The page carries the rest of the tethering API (share source,
+            // broadcast adapter, idle turn-off, priority and client details)
+            // that the compact panel does not have room for.
+            ShellExecuteW(nullptr, L"open", L"http://127.0.0.1/admin/hotspot", nullptr,
+                          nullptr, SW_SHOWNORMAL);
             break;
         default:
             break;

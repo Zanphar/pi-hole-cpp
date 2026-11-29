@@ -11,6 +11,9 @@
 "use strict";
 
 let table;
+// The hostname last filled in from the Known clients selection. It is tracked
+// so switching to a custom client can clear only an automatically filled name.
+let suggestedName = "";
 
 function reloadClientSuggestions() {
   $.ajax({
@@ -43,13 +46,22 @@ function reloadClientSuggestions() {
         }
 
         // Append additional infos if available
+        const hostnames =
+          client.names !== null && client.names.length > 0
+            ? client.names
+                .split(",")
+                .map(name => name.trim())
+                .filter(name => name.length > 0)
+            : [];
         let extraInfo = "";
-        if (client.names !== null && client.names.length > 0) {
-          // Count number of "," in client.names to determine number of hostnames
-          const numHostnames = client.names.split(",").length;
-          const pluralHostnames = numHostnames > 1 ? "s" : "";
+        if (hostnames.length > 0) {
+          const pluralHostnames = hostnames.length > 1 ? "s" : "";
           extraInfo =
-            numHostnames + " hostname" + pluralHostnames + ": " + utils.escapeHtml(client.names);
+            hostnames.length +
+            " hostname" +
+            pluralHostnames +
+            ": " +
+            utils.escapeHtml(client.names);
         }
 
         if (client.macVendor !== null && client.macVendor.length > 0) {
@@ -70,7 +82,10 @@ function reloadClientSuggestions() {
 
         if (extraInfo.length > 0) text += " (" + extraInfo + ")";
 
-        sel.append($("<option />").val(key).text(text));
+        const option = $("<option />").val(key).text(text);
+        // Selecting a named device fills the Name field with this hostname.
+        if (hostnames.length > 0) option.attr("data-hostname", hostnames[0]);
+        sel.append(option);
       }
     },
     error() {
@@ -99,8 +114,18 @@ $(() => {
   getGroups();
 
   $("#select").on("change", () => {
-    $("#ip-custom").val("");
-    $("#ip-custom").prop("disabled", $("#select option:selected").val() !== "custom");
+    const selected = $("#select option:selected");
+    const hostname =
+      selected.length === 1 ? (selected.attr("data-hostname") || "").trim() : "";
+    const current = $("#new_name").val();
+    if (hostname.length > 0 && (current.trim() === "" || current === suggestedName)) {
+      $("#new_name").val(hostname);
+      suggestedName = hostname;
+    } else if (hostname.length === 0 && current === suggestedName) {
+      // Do not leave the previous device's hostname on a custom client.
+      $("#new_name").val("");
+      suggestedName = "";
+    }
   });
 });
 
@@ -430,6 +455,7 @@ function addClient() {
       reloadClientSuggestions();
       $("#new_comment").val("");
       $("#new_name").val("");
+      suggestedName = "";
       table.ajax.reload(null, false);
       table.rows().deselect();
 

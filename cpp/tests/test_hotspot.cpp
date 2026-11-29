@@ -251,6 +251,22 @@ void test_panel_save_protects_existing_folder() {
     check(loaded.ssid == config.ssid, "the saved SSID is readable");
     check(loaded.passphrase == config.passphrase, "the saved password decrypts for the panel");
 
+    // The advanced choices are part of the same settings file and must survive
+    // a save and load, including the Chinese-locale-independent token spelling.
+    hotspot::Config options = config;
+    options.source = L"80d6e870-eaf8-49aa-8c5b-037a703375e8";
+    options.adapter = L"66de96f7-5edc-44d3-ba2d-5880aca30df9";
+    options.auto_off = L"on";
+    options.performance = L"tethering";
+    error.clear();
+    check(hotspot::save_config(options, error),
+          "the advanced hotspot choices are saved: " + narrow_ascii(error));
+    const hotspot::Config advanced = hotspot::load_config();
+    check(advanced.source == options.source, "the saved share source is readable");
+    check(advanced.adapter == options.adapter, "the saved broadcast adapter is readable");
+    check(advanced.auto_off == L"on", "the saved idle turn-off choice is readable");
+    check(advanced.performance == L"tethering", "the saved tethering priority is readable");
+
     // Every save, not only the first one, must seal the folder.
     hotspot::Config changed = config;
     changed.ssid = L"Zan-hole Regression Two";

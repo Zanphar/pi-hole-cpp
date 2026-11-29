@@ -17,7 +17,13 @@ void print_usage() {
     hotspot::write_stdout(L"Zan-hole Hotspot");
     hotspot::write_stdout(L"  zanhole-hotspot.exe            open the window (asks for administrator rights)");
     hotspot::write_stdout(L"  zanhole-hotspot.exe --apply    apply the saved settings and start the hotspot");
+    hotspot::write_stdout(L"  zanhole-hotspot.exe --stop     stop the hotspot and disable automatic restart");
     hotspot::write_stdout(L"  zanhole-hotspot.exe --status   print the state Windows reports");
+    hotspot::write_stdout(L"  zanhole-hotspot.exe --sources  list the connections the hotspot can share");
+    hotspot::write_stdout(L"  zanhole-hotspot.exe --adapters list the Wi-Fi adapters it can broadcast from");
+    hotspot::write_stdout(L"  zanhole-hotspot.exe --clients  list the connected devices (MAC and names)");
+    hotspot::write_stdout(L"  zanhole-hotspot.exe --current  print the configuration Windows is broadcasting");
+    hotspot::write_stdout(L"  zanhole-hotspot.exe --capability  print Windows' tethering capability and idle setting");
     hotspot::write_stdout(L"  zanhole-hotspot.exe --watch    keep the hotspot running (used by the sign-in task)");
     hotspot::write_stdout(
         L"  zanhole-hotspot.exe --autostart on|off [account]\n"
@@ -25,6 +31,10 @@ void print_usage() {
     hotspot::write_stdout(
         L"  zanhole-hotspot.exe --apply-as <account>\n"
         L"                         apply the saved settings for the signed-in user (used by the web "
+        L"interface)");
+    hotspot::write_stdout(
+        L"  zanhole-hotspot.exe --stop-as <account>\n"
+        L"                         stop the hotspot for the signed-in user (used by the web "
         L"interface)");
     hotspot::write_stdout(
         L"  zanhole-hotspot.exe --verify-task [report]\n"
@@ -94,6 +104,21 @@ int run_apply_as(const std::wstring& account) {
     return report.find(L"error=") == std::wstring::npos ? 0 : 1;
 }
 
+int run_stop_as(const std::wstring& account) {
+    if (account.empty()) {
+        hotspot::write_stdout(L"error=an account is required");
+        return 2;
+    }
+    std::wstring report;
+    std::wstring error;
+    if (!hotspot::startup::stop_as(hotspot::module_path(), account, report, error)) {
+        hotspot::write_stdout(L"error=" + error);
+        return 1;
+    }
+    print_lines(report);
+    return report.find(L"error=") == std::wstring::npos ? 0 : 1;
+}
+
 int run_verify(const std::wstring& report_path) {
     std::wstring report;
     int exit_code = 2;
@@ -124,7 +149,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     bool watch = false;
     bool status = false;
+    bool sources = false;
+    bool adapters = false;
+    bool clients = false;
+    bool current = false;
+    bool capability = false;
     bool apply = false;
+    bool stop_hotspot = false;
+    bool stop_as = false;
+    std::wstring stop_account;
     bool verify = false;
     bool autostart = false;
     bool autostart_on = false;
@@ -139,8 +172,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             watch = true;
         } else if (argument == L"--status") {
             status = true;
+        } else if (argument == L"--sources") {
+            sources = true;
+        } else if (argument == L"--adapters") {
+            adapters = true;
+        } else if (argument == L"--clients") {
+            clients = true;
+        } else if (argument == L"--current") {
+            current = true;
+        } else if (argument == L"--capability") {
+            capability = true;
         } else if (argument == L"--apply") {
             apply = true;
+        } else if (argument == L"--stop") {
+            stop_hotspot = true;
+        } else if (argument == L"--stop-as") {
+            stop_as = true;
+            if (i + 1 < argc) stop_account = argv[++i];
         } else if (argument == L"--apply-as") {
             apply_as = true;
             if (i + 1 < argc) apply_account = argv[++i];
@@ -193,7 +241,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         print_usage();
         return 0;
     }
-    if (!hotspot::is_elevated() && (argc == 1 || autostart || apply)) {
+    if (!hotspot::is_elevated() && (argc == 1 || autostart || apply || stop_hotspot)) {
         wchar_t executable[4096]{};
         GetModuleFileNameW(nullptr, executable, 4096);
         SHELLEXECUTEINFOW info{};
@@ -213,9 +261,22 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     if (autostart) return run_autostart(autostart_on, autostart_account);
     if (apply_as) return run_apply_as(apply_account);
+    if (stop_as) return run_stop_as(stop_account);
     if (verify) return run_verify(report_path);
     if (watch) return hotspot::run_watch();
+    if (sources) return hotspot::run_sources();
+    if (adapters) return hotspot::run_adapters();
+    if (clients) return hotspot::run_clients();
+    if (current) return hotspot::run_current();
+    if (capability) return hotspot::run_capability();
     if (status) return hotspot::run_status_line();
+    if (stop_hotspot) {
+        if (report_path.empty()) return hotspot::run_stop();
+        std::wstring report;
+        const int code = hotspot::run_stop(&report);
+        write_report(report_path, report);
+        return code;
+    }
     if (apply) {
         if (report_path.empty()) return hotspot::run_apply();
         std::wstring report;

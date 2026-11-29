@@ -24,6 +24,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace hotspot {
 
@@ -66,12 +67,22 @@ RunResult run_capture(const std::wstring& command_line, DWORD timeout_ms,
 // the engine script understands, so the configuration file stays readable.
 struct Config {
     std::wstring ssid = L"Hotspot";
-    std::wstring passphrase = L"hotspot123";
+    std::wstring passphrase = L"Zan-holeWiFi";
     // Set when the stored password is encrypted for another account or machine.
     bool passphrase_unreadable = false;
     std::wstring security = L"wpa2";  // wpa2 | wpa3transition | wpa3
     std::wstring band = L"auto";      // auto | 2.4 | 5 | 6
     bool autostart = false;
+    // The adapter whose internet connection is shared.  Empty means the
+    // connection Windows currently uses by default.
+    std::wstring source;
+    // The Wi-Fi adapter that broadcasts.  Empty means Windows chooses it.
+    std::wstring adapter;
+    // Windows turns the hotspot off five minutes after the last device leaves
+    // when this is "on".  "keep" leaves the Windows setting alone.
+    std::wstring auto_off = L"keep";  // keep | on | off
+    // "tethering" asks Windows to prioritise the hotspot for this run only.
+    std::wstring performance = L"default";  // default | tethering
 };
 
 enum class State {
@@ -79,6 +90,11 @@ enum class State {
     Off,
     On,
     Transitioning,
+};
+
+struct TetheringClient {
+    std::wstring mac;
+    std::vector<std::wstring> hosts;
 };
 
 struct Status {
@@ -89,6 +105,22 @@ struct Status {
     bool ssid_match = true;
     bool no_network = false;
     std::wstring error;
+    // Details the tethering API exposes but the Windows Settings page only
+    // summarises: the connected devices and the configuration Windows is
+    // actually broadcasting.
+    std::vector<TetheringClient> client_list;
+    std::wstring live_ssid;
+    std::wstring live_band;
+    std::wstring live_auth;
+    // True when Windows will turn the hotspot off after five minutes without
+    // a device.
+    bool auto_off = false;
+    std::wstring capability;
+    // The sharing connection and broadcast adapter actually in use.
+    std::wstring source;
+    std::wstring source_name;
+    std::wstring adapter;
+    std::wstring adapter_name;
 };
 
 // Which bands and security kinds this adapter and Windows build accept.  A

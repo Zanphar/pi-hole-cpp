@@ -2232,11 +2232,37 @@ std::string run_hotspot_tool(const std::wstring& arguments, DWORD timeout_ms) {
 }
 
 struct HotspotRuntime {
+    struct Client {
+        std::string mac;
+        std::string hosts;
+    };
+    struct Source {
+        std::string id;
+        std::string kind;
+        bool current = false;
+        std::string name;
+    };
+    struct Adapter {
+        std::string id;
+        std::string name;
+    };
     std::string state = "unknown";
     int clients = 0;
     int max_clients = 0;
     bool no_network = false;
     std::string error;
+    std::vector<Client> client_list;
+    std::vector<Source> sources;
+    std::vector<Adapter> adapters;
+    std::string live_ssid;
+    std::string live_band;
+    std::string live_auth;
+    bool auto_off = false;
+    std::string capability;
+    std::string source;
+    std::string source_name;
+    std::string adapter;
+    std::string adapter_name;
 };
 
 HotspotRuntime query_hotspot_runtime() {
@@ -2271,6 +2297,72 @@ HotspotRuntime query_hotspot_runtime() {
             runtime.no_network = value == "1" || lower(value) == "true";
         } else if (key == "error") {
             runtime.error = value;
+        } else if (key == "live_ssid") {
+            runtime.live_ssid = value;
+        } else if (key == "live_band") {
+            runtime.live_band = value;
+        } else if (key == "live_auth") {
+            runtime.live_auth = value;
+        } else if (key == "auto_off") {
+            runtime.auto_off = value == "1" || lower(value) == "true";
+        } else if (key == "capability") {
+            runtime.capability = value;
+        } else if (key == "source") {
+            runtime.source = value;
+        } else if (key == "source_name") {
+            runtime.source_name = value;
+        } else if (key == "adapter") {
+            runtime.adapter = value;
+        } else if (key == "adapter_name") {
+            runtime.adapter_name = value;
+        } else {
+            auto indexed = [](const std::string& name, const std::string& prefix,
+                              int& index) {
+                if (name.size() <= prefix.size() ||
+                    name.compare(0, prefix.size(), prefix) != 0)
+                    return false;
+                for (std::size_t i = prefix.size(); i < name.size(); ++i) {
+                    if (name[i] < '0' || name[i] > '9') return false;
+                }
+                index = std::atoi(name.c_str() + prefix.size());
+                return true;
+            };
+            int index = 0;
+            if (indexed(key, "client", index)) {
+                if (static_cast<std::size_t>(index) >= runtime.client_list.size())
+                    runtime.client_list.resize(static_cast<std::size_t>(index) + 1);
+                HotspotRuntime::Client& client = runtime.client_list[static_cast<std::size_t>(index)];
+                const std::size_t bar = value.find('|');
+                client.mac = trim(value.substr(0, bar));
+                client.hosts = bar == std::string::npos ? std::string() : value.substr(bar + 1);
+            } else if (indexed(key, "source", index)) {
+                if (static_cast<std::size_t>(index) >= runtime.sources.size())
+                    runtime.sources.resize(static_cast<std::size_t>(index) + 1);
+                HotspotRuntime::Source& source = runtime.sources[static_cast<std::size_t>(index)];
+                std::size_t start = 0;
+                std::vector<std::string> parts;
+                while (start <= value.size()) {
+                    const std::size_t end = value.find('|', start);
+                    parts.push_back(value.substr(start, end == std::string::npos
+                                                           ? std::string::npos
+                                                           : end - start));
+                    if (end == std::string::npos) break;
+                    start = end + 1;
+                }
+                if (parts.size() >= 4) {
+                    source.id = parts[0];
+                    source.kind = parts[1];
+                    source.current = parts[2] == "1";
+                    source.name = parts[3];
+                }
+            } else if (indexed(key, "adapter", index)) {
+                if (static_cast<std::size_t>(index) >= runtime.adapters.size())
+                    runtime.adapters.resize(static_cast<std::size_t>(index) + 1);
+                HotspotRuntime::Adapter& adapter = runtime.adapters[static_cast<std::size_t>(index)];
+                const std::size_t bar = value.find('|');
+                adapter.id = bar == std::string::npos ? value : value.substr(0, bar);
+                adapter.name = bar == std::string::npos ? std::string() : value.substr(bar + 1);
+            }
         }
     }
     if (!answered && runtime.error.empty())
@@ -2295,7 +2387,7 @@ std::string hotspot_console_account() {
     return account;
 }
 
-bool hotspot_apply_now(std::string& error) {
+bool hotspot_apply_now(std::string& error, std::string& warning) {
     if (!hotspot_tool_installed()) {
         error = "The Hotspot component is not installed.";
         return false;
@@ -2317,6 +2409,40 @@ bool hotspot_apply_now(std::string& error) {
         std::string line = trim(output.substr(position, end == std::string::npos
                                                             ? std::string::npos
                                                             : end - position));
+        position = end == std::string::npos ? output.size() + 1 : end + 1;
+        const std::size_t equals = line.find('=');
+        if (equals == std::string::npos || equals == 0) continue;
+        const std::string key = lower(trim(line.substr(0, equals)));
+        if (key == "error") {
+            error = trim(line.substr(equals + 1));
+            return false;
+        }
+        if (key == "warning") warning = trim(line.substr(equals + 1));
+    }
+    return true;
+}
+
+bool hotspot_stop_now(std::string& error) {
+    if (!hotspot_tool_installed()) {
+        error = "The Hotspot component is not installed.";
+        return false;
+    }
+    const std::string account = hotspot_console_account();
+    if (account.empty()) {
+        error = "No user is signed in at this computer.";
+        return false;
+    }
+    const std::string output =
+        run_hotspot_tool(L"--stop-as \"" + widen(account) + L"\"", 120000);
+    if (output.empty()) {
+        error = "The Hotspot component did not answer.";
+        return false;
+    }
+    std::size_t position = 0;
+    while (position <= output.size()) {
+        const std::size_t end = output.find('\n', position);
+        const std::string line = trim(output.substr(
+            position, end == std::string::npos ? std::string::npos : end - position));
         position = end == std::string::npos ? output.size() + 1 : end + 1;
         const std::size_t equals = line.find('=');
         if (equals == std::string::npos || equals == 0) continue;
@@ -3410,6 +3536,8 @@ struct ApiServer::Impl {
             return hotspot_diagnostics_endpoint();
         if (path == "/api/hotspot/config" && method == "POST")
             return hotspot_config_endpoint(request);
+        if (path == "/api/hotspot/control" && method == "POST")
+            return hotspot_control_endpoint(request);
 
         if (path == "/api/database/queries" && method == "GET")
             return database_queries_endpoint(request);
@@ -4109,6 +4237,28 @@ struct ApiServer::Impl {
                 if (ch < 0x20 || ch == 0x7F) return false;
             return true;
         };
+        // The adapter GUIDs come from the component's own list.  Accepting a
+        // well-formed GUID only keeps arbitrary text out of the engine's
+        // profile lookup.
+        auto adapter_id = [](const std::string& text, std::wstring& out) {
+            if (text.empty()) {
+                out.clear();
+                return true;
+            }
+            if (text.size() != 36) return false;
+            for (std::size_t i = 0; i < text.size(); ++i) {
+                if (i == 8 || i == 13 || i == 18 || i == 23) {
+                    if (text[i] != '-') return false;
+                    continue;
+                }
+                const char ch = text[i];
+                const bool hex = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+                                 (ch >= 'A' && ch <= 'F');
+                if (!hex) return false;
+            }
+            out = widen(lower(text));
+            return true;
+        };
 
         std::wstring ssid;
         if (body.contains("ssid")) {
@@ -4134,6 +4284,34 @@ struct ApiServer::Impl {
             band = widen(value);
         }
 
+        std::wstring source;
+        const bool source_set = body.contains("source");
+        if (source_set &&
+            !adapter_id(lower(trim(body["source"].as_string())), source))
+            return reject(400, "bad_request", "The sharing connection is not valid.");
+
+        std::wstring adapter;
+        const bool adapter_set = body.contains("adapter");
+        if (adapter_set &&
+            !adapter_id(lower(trim(body["adapter"].as_string())), adapter))
+            return reject(400, "bad_request", "The broadcast adapter is not valid.");
+
+        std::wstring auto_off;
+        if (body.contains("auto_off")) {
+            const std::string value = lower(trim(body["auto_off"].as_string()));
+            if (value != "keep" && value != "on" && value != "off")
+                return reject(400, "bad_request", "Unknown idle turn-off setting.");
+            auto_off = widen(value);
+        }
+
+        std::wstring performance;
+        if (body.contains("performance")) {
+            const std::string value = lower(trim(body["performance"].as_string()));
+            if (value != "default" && value != "tethering")
+                return reject(400, "bad_request", "Unknown tethering priority.");
+            performance = widen(value);
+        }
+
         std::wstring password;
         if (body.contains("password")) password = widen(body["password"].as_string());
         if (!password.empty() &&
@@ -4150,6 +4328,10 @@ struct ApiServer::Impl {
         if (body.contains("security")) settings.security = security;
         if (body.contains("band")) settings.band = band;
         if (body.contains("autostart")) settings.autostart = body["autostart"].as_bool();
+        if (source_set) settings.source = source;
+        if (adapter_set) settings.adapter = adapter;
+        if (body.contains("auto_off")) settings.auto_off = auto_off;
+        if (body.contains("performance")) settings.performance = performance;
 
         // Nothing stored and nothing new would leave the hotspot without a
         // password at all.
@@ -4167,15 +4349,88 @@ struct ApiServer::Impl {
         std::string message = "Saved.";
         if (apply) {
             std::string apply_error;
-            if (hotspot_apply_now(apply_error))
+            std::string apply_warning;
+            if (hotspot_apply_now(apply_error, apply_warning))
                 message = "Applied.";
             else
                 root.set("apply_error", apply_error);
+            if (!apply_warning.empty()) root.set("apply_warning", apply_warning);
         }
         root.set("message", message);
         root.set("created", creating);
         root.set("password_set", true);
         root.set("apply", apply);
+        response.body = root.dump();
+        return response;
+#else
+        response.status = 501;
+        response.body = make_error("unsupported",
+                                   "The hotspot is part of the Windows build of Zan-hole")
+                            .dump();
+        return response;
+#endif
+    }
+
+    // POST /api/hotspot/control: starts, stops or restarts the hotspot with
+    // the saved settings.  The service runs as SYSTEM in another session, where
+    // the mobile hotspot API is unavailable, so the component's as-user
+    // commands perform the work (the same route Apply uses).
+    Response hotspot_control_endpoint(const Request& request) {
+        Response response;
+        std::string parse_error;
+        const Json body = Json::parse(request.body, &parse_error);
+        if (!parse_error.empty() || !body.is_object()) {
+            response.status = 400;
+            response.body = make_error("bad_request", "Expected a JSON object").dump();
+            return response;
+        }
+        const std::string action = lower(trim(body["action"].as_string()));
+        if (action != "start" && action != "stop" && action != "restart") {
+            response.status = 400;
+            response.body = make_error("bad_request", "Unknown hotspot action.").dump();
+            return response;
+        }
+#if defined(_WIN32)
+        std::string error;
+        std::string warning;
+        std::string message;
+        bool ok = true;
+        if (action == "stop") {
+            ok = hotspot_stop_now(error);
+            message = "Stopped.";
+        } else if (action == "start") {
+            // Starting an already-running hotspot would reconfigure it.  Leave
+            // it alone and say so; Restart is the explicit reconfigure action.
+            const HotspotRuntime runtime = query_hotspot_runtime();
+            if (runtime.state == "on") {
+                // A previous stop may have failed after recording "off".  Start
+                // means "keep it running", so restore that intent without
+                // reconfiguring the live access point.
+                hotspot::set_desired(true);
+                message = "Already running.";
+            } else {
+                ok = hotspot_apply_now(error, warning);
+                message = "Started.";
+            }
+        } else {
+            if (!hotspot_stop_now(error)) {
+                ok = false;
+            } else if (!hotspot_apply_now(error, warning)) {
+                ok = false;
+            } else {
+                message = "Restarted.";
+            }
+        }
+        if (!ok) {
+            response.status = 500;
+            response.body =
+                make_error("failed", error.empty() ? "The hotspot did not answer." : error)
+                    .dump();
+            return response;
+        }
+        Json root = Json::object();
+        root.set("message", message);
+        if (!warning.empty()) root.set("apply_warning", warning);
         response.body = root.dump();
         return response;
 #else
@@ -4202,6 +4457,10 @@ struct ApiServer::Impl {
         root.set("security", hotspot::narrow(settings.security));
         root.set("band", hotspot::narrow(settings.band));
         root.set("autostart", settings.autostart);
+        root.set("source", hotspot::narrow(settings.source));
+        root.set("adapter", hotspot::narrow(settings.adapter));
+        root.set("auto_off", hotspot::narrow(settings.auto_off));
+        root.set("performance", hotspot::narrow(settings.performance));
         // A missing file falls back to the panel's built-in defaults, so the
         // default password only counts when a blob is actually stored.
         root.set("password_set",
@@ -4213,6 +4472,54 @@ struct ApiServer::Impl {
         root.set("clients", runtime.clients);
         root.set("max_clients", runtime.max_clients);
         root.set("no_network", runtime.no_network);
+        root.set("live_ssid", runtime.live_ssid);
+        root.set("live_band", runtime.live_band);
+        root.set("live_auth", runtime.live_auth);
+        root.set("auto_off_active", runtime.auto_off);
+        root.set("capability", runtime.capability);
+        root.set("source_active", runtime.source);
+        root.set("source_name", runtime.source_name);
+        root.set("adapter_active", runtime.adapter);
+        root.set("adapter_name", runtime.adapter_name);
+
+        Json clients = Json::array();
+        for (const auto& client : runtime.client_list) {
+            Json item = Json::object();
+            item.set("mac", client.mac);
+            Json hosts = Json::array();
+            std::size_t start = 0;
+            while (start <= client.hosts.size()) {
+                const std::size_t end = client.hosts.find(';', start);
+                const std::string host = trim(client.hosts.substr(
+                    start, end == std::string::npos ? std::string::npos : end - start));
+                if (!host.empty()) hosts.push_back(host);
+                if (end == std::string::npos) break;
+                start = end + 1;
+            }
+            item.set("hosts", hosts);
+            clients.push_back(item);
+        }
+        root.set("client_list", clients);
+
+        Json sources = Json::array();
+        for (const auto& source : runtime.sources) {
+            Json item = Json::object();
+            item.set("id", source.id);
+            item.set("kind", source.kind);
+            item.set("current", source.current);
+            item.set("name", source.name);
+            sources.push_back(item);
+        }
+        root.set("sources", sources);
+
+        Json adapters = Json::array();
+        for (const auto& adapter : runtime.adapters) {
+            Json item = Json::object();
+            item.set("id", adapter.id);
+            item.set("name", adapter.name);
+            adapters.push_back(item);
+        }
+        root.set("adapters", adapters);
         if (!runtime.error.empty()) root.set("error", runtime.error);
 #else
         root.set("installed", false);
@@ -4220,6 +4527,10 @@ struct ApiServer::Impl {
         root.set("security", "wpa2");
         root.set("band", "auto");
         root.set("autostart", false);
+        root.set("source", "");
+        root.set("adapter", "");
+        root.set("auto_off", "keep");
+        root.set("performance", "default");
         root.set("password_set", false);
         root.set("configured", false);
         root.set("requested", "off");
@@ -4227,6 +4538,18 @@ struct ApiServer::Impl {
         root.set("clients", 0);
         root.set("max_clients", 0);
         root.set("no_network", false);
+        root.set("live_ssid", "");
+        root.set("live_band", "");
+        root.set("live_auth", "");
+        root.set("auto_off_active", false);
+        root.set("capability", "");
+        root.set("source_active", "");
+        root.set("source_name", "");
+        root.set("adapter_active", "");
+        root.set("adapter_name", "");
+        root.set("client_list", Json::array());
+        root.set("sources", Json::array());
+        root.set("adapters", Json::array());
 #endif
         Response response;
         response.body = root.dump();
@@ -6467,6 +6790,29 @@ struct ApiServer::Impl {
             if (identity == known.end() || identity->second.name.empty()) return Json();
             return Json(identity->second.name);
         };
+
+        // Known clients are devices, not this machine or the network path to
+        // them. Offering loopback, the machine's own adapter addresses or a
+        // gateway makes it easy to assign a name to the wrong address.
+        std::unordered_set<std::string> local_addresses;
+        for (const auto& adapter : platform::network_adapters()) {
+            for (const auto& address : adapter.addresses) {
+                const std::string key = lower(trim(address));
+                if (!key.empty()) local_addresses.insert(key);
+            }
+        }
+        const Json gateways = network_gateways_json();
+        for (std::size_t i = 0; i < gateways.size(); ++i) {
+            const std::string key = lower(trim(gateways[i]["address"].as_string()));
+            if (!key.empty()) local_addresses.insert(key);
+        }
+        auto is_client_address = [&](const std::string& address) {
+            const std::string key = lower(trim(address));
+            if (key.empty() || local_addresses.count(key) != 0) return false;
+            return key.rfind("127.", 0) != 0 && key != "::1" && key != "0.0.0.0" &&
+                   key != "::";
+        };
+
         Json clients = Json::array();
         std::unordered_set<std::string> seen;
         for (std::size_t i = 0; i < devices.size(); ++i) {
@@ -6474,7 +6820,7 @@ struct ApiServer::Impl {
             if (!ips.is_array()) continue;
             for (std::size_t j = 0; j < ips.size(); ++j) {
                 const std::string ip = ips[j]["ip"].as_string();
-                if (ip.empty() || !seen.insert(ip).second) continue;
+                if (!is_client_address(ip) || !seen.insert(ip).second) continue;
                 Json client = Json::object();
                 // Client rules are matched against the address a query comes
                 // from, so each address is offered on its own and uses the mock
@@ -6496,7 +6842,7 @@ struct ApiServer::Impl {
         // sorted order keeps the list stable between requests.
         std::vector<std::string> known_addresses;
         for (const auto& entry : known) {
-            if (entry.first.empty() || seen.count(entry.first) != 0) continue;
+            if (!is_client_address(entry.first) || seen.count(entry.first) != 0) continue;
             known_addresses.push_back(entry.first);
         }
         std::sort(known_addresses.begin(), known_addresses.end());

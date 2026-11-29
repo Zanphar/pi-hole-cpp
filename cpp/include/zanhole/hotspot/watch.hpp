@@ -18,6 +18,15 @@ int run_watch();
 // same lines it would print, so a sign-in task with no console can leave its
 // result for the web interface.
 int run_apply(std::wstring* report = nullptr);
+int run_stop(std::wstring* report = nullptr);
 int run_status_line();
+
+// One-shot listings for the command line.  They print one choice per line and
+// leave everything running as it was.
+int run_sources();
+int run_adapters();
+int run_clients();
+int run_current();
+int run_capability();
 
 }  // namespace hotspot

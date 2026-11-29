@@ -39,6 +39,12 @@ bool remove(std::wstring& error, const std::wstring& name = kTaskName);
 bool apply_as(const std::wstring& exe_path, const std::wstring& account,
               std::wstring& report, std::wstring& error);
 
+// The same one-shot run for "<exe> --stop --report <file>".  Stopping from the
+// service would use SYSTEM's session, where the mobile hotspot API is not
+// available, so the web interface asks the signed-in user's session instead.
+bool stop_as(const std::wstring& exe_path, const std::wstring& account,
+             std::wstring& report, std::wstring& error);
+
 // Registers the task under a name of its own, reads the action back with
 // schtasks /Query /XML, checks the command, arguments and run level, then
 // removes it.  Leaves the user's task alone.  Needs administrator rights;

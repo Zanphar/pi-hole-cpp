@@ -33,6 +33,426 @@
     <link rel="stylesheet" href="/admin/vendor/adminLTE/AdminLTE.min.css">
     <link rel="stylesheet" href="/admin/style/zan-hole.css">
     <link rel="stylesheet" href="/admin/style/themes/default-auto.css">
+    <style>
+        /* Hotspot page.  Scoped to the card so the rest of the admin theme is
+           untouched; the colours come from the modern default theme. */
+        #hotspot {
+            --hs-border: var(--ph-border, rgba(128, 128, 128, 0.28));
+            --hs-muted: var(--ph-muted, currentColor);
+            --hs-surface-2: var(--ph-surface-2, rgba(128, 128, 128, 0.08));
+            --hs-accent: var(--ph-accent, #c11234);
+            --hs-accent-soft: var(--ph-accent-soft, rgba(193, 18, 52, 0.10));
+            --hs-green: var(--ph-green, #0f9d58);
+            --hs-amber: var(--ph-amber, #d98324);
+            --hs-on-bright: #fff;
+        }
+
+        /* Dark ink has the contrast the bright green and amber fills need.
+           High-contrast themes keep their own button ink and backgrounds. */
+        body.default-light #hotspot,
+        body.default-auto #hotspot,
+        body.default-dark #hotspot {
+            --hs-on-bright: #172033;
+        }
+
+        #hotspot .box-body {
+            padding: 0;
+        }
+
+        #hotspot .hotspot-subtitle {
+            margin: 3px 0 0;
+            color: var(--hs-muted);
+            font-size: 12.5px;
+        }
+
+        #hotspot .hotspot-hero {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding: 24px;
+            background:
+                radial-gradient(520px 180px at 100% 0%, var(--hs-accent-soft), transparent 72%),
+                var(--hs-surface-2);
+            border-bottom: 1px solid var(--hs-border);
+        }
+
+        #hotspot .hotspot-hero-icon {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, var(--hs-accent), var(--ph-accent-2, #ff4a61));
+            box-shadow: 0 10px 24px var(--hs-accent-soft);
+            color: #fff;
+            font-size: 24px;
+        }
+
+        #hotspot .hotspot-hero-copy {
+            min-width: 0;
+        }
+
+        #hotspot .hotspot-eyebrow {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--hs-muted);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        #hotspot .hotspot-state {
+            color: var(--ph-text, inherit);
+            font-size: 24px;
+            font-weight: 650;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+        }
+
+        #hotspot .hotspot-state .label {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: 0;
+            vertical-align: middle;
+        }
+
+        /* AdminLTE marks the label colours !important. */
+        body.default-light #hotspot .hotspot-state .label-success,
+        body.default-auto #hotspot .hotspot-state .label-success,
+        body.default-dark #hotspot .hotspot-state .label-success {
+            background-color: #087443 !important;
+            color: #fff !important;
+        }
+
+        body.default-light #hotspot .hotspot-state .label-warning,
+        body.default-auto #hotspot .hotspot-state .label-warning,
+        body.default-dark #hotspot .hotspot-state .label-warning {
+            background-color: #8a4b0f !important;
+            color: #fff !important;
+        }
+
+        #hotspot .hotspot-state .label-default {
+            background-color: #5f6f8a;
+            color: #fff;
+        }
+
+        #hotspot .hotspot-hero-text {
+            max-width: 680px;
+            margin: 7px 0 0;
+            color: var(--hs-muted);
+            font-size: 12.5px;
+        }
+
+        #hotspot .hotspot-note,
+        #hotspot .hotspot-feedback {
+            margin: 0;
+            padding: 12px 24px;
+            font-size: 13px;
+        }
+
+        #hotspot .hotspot-note {
+            border-bottom: 1px solid var(--hs-border);
+            background: rgba(217, 131, 36, 0.09);
+        }
+
+        #hotspot .hotspot-note:empty,
+        #hotspot .hotspot-feedback:empty {
+            display: none;
+        }
+
+        #hotspot .hotspot-feedback {
+            margin: 12px 0 0;
+            padding: 0;
+        }
+
+        #hotspot .hotspot-section {
+            padding: 22px 24px;
+        }
+
+        #hotspot .hotspot-section + .hotspot-section {
+            border-top: 1px solid var(--hs-border);
+        }
+
+        #hotspot .hotspot-section-head {
+            margin-bottom: 16px;
+        }
+
+        #hotspot .hotspot-section-head h4 {
+            margin: 0;
+            color: var(--ph-text, inherit);
+            font-size: 15px;
+            font-weight: 650;
+        }
+
+        #hotspot .hotspot-section-head p {
+            margin: 4px 0 0;
+            color: var(--hs-muted);
+            font-size: 12.5px;
+        }
+
+        #hotspot .hotspot-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px 20px;
+        }
+
+        #hotspot .hotspot-field {
+            min-width: 0;
+        }
+
+        #hotspot .hotspot-field--wide {
+            grid-column: 1 / -1;
+        }
+
+        #hotspot .hotspot-field > label:not(.hotspot-check) {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--ph-text, inherit);
+            font-size: 12.5px;
+            font-weight: 650;
+        }
+
+        #hotspot .hotspot-help {
+            margin: 6px 0 0;
+            color: var(--hs-muted);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        #hotspot .hotspot-inline-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            margin: 2px 0 0;
+            padding: 10px 12px;
+            border: 1px solid var(--hs-border);
+            border-radius: 10px;
+            background: var(--hs-surface-2);
+            color: var(--hs-muted);
+            font-size: 12.5px;
+        }
+
+        #hotspot .hotspot-inline-note i {
+            margin-top: 2px;
+            color: var(--hs-accent);
+        }
+
+        #hotspot .hotspot-check {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin: 0;
+            padding: 12px 14px;
+            border: 1px solid var(--hs-border);
+            border-radius: 10px;
+            background: var(--hs-surface-2);
+            cursor: pointer;
+            font-weight: 400;
+        }
+
+        #hotspot .hotspot-check input {
+            flex: 0 0 auto;
+            width: 17px;
+            height: 17px;
+            margin: 2px 0 0;
+            accent-color: var(--hs-accent);
+        }
+
+        #hotspot .hotspot-check strong {
+            display: block;
+            color: var(--ph-text, inherit);
+            font-size: 13px;
+            font-weight: 650;
+        }
+
+        #hotspot .hotspot-check small {
+            display: block;
+            margin-top: 2px;
+            color: var(--hs-muted);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        #hotspot .hotspot-details {
+            display: grid;
+            gap: 10px;
+            margin: 0;
+        }
+
+        #hotspot .hotspot-detail {
+            display: grid;
+            grid-template-columns: 170px minmax(0, 1fr);
+            gap: 14px;
+            align-items: baseline;
+            padding: 12px 14px;
+            border: 1px solid var(--hs-border);
+            border-radius: 10px;
+            background: var(--hs-surface-2);
+        }
+
+        #hotspot .hotspot-detail dt {
+            color: var(--hs-muted);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        #hotspot .hotspot-detail dd {
+            margin: 0;
+            color: var(--ph-text, inherit);
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        #hotspot .hotspot-warning {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-top: 16px;
+            padding: 14px 16px;
+            border: 1px solid rgba(217, 131, 36, 0.28);
+            border-left: 4px solid var(--hs-amber);
+            border-radius: 10px;
+            background: rgba(217, 131, 36, 0.09);
+        }
+
+        #hotspot .hotspot-warning > i {
+            margin-top: 2px;
+            color: var(--hs-amber);
+            font-size: 16px;
+        }
+
+        #hotspot .hotspot-warning strong {
+            display: block;
+            color: var(--ph-text, inherit);
+            font-size: 13px;
+        }
+
+        #hotspot .hotspot-warning p {
+            margin: 3px 0 0;
+            color: var(--ph-text, inherit);
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+
+        #hotspot .hotspot-warning code {
+            padding: 1px 4px;
+            border-radius: 4px;
+            background: rgba(217, 131, 36, 0.16);
+            color: var(--ph-text, inherit);
+        }
+
+        #hotspot .hotspot-warning a {
+            font-weight: 650;
+            white-space: nowrap;
+        }
+
+        #hotspot .hotspot-warning + .hotspot-help {
+            margin-top: 10px;
+        }
+
+        #hotspot .hotspot-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        #hotspot .hotspot-action-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        #hotspot .hotspot-action-group--end {
+            margin-left: auto;
+        }
+
+        #hotspot .hotspot-actions .btn {
+            min-height: 38px;
+            padding-right: 16px;
+            padding-left: 16px;
+        }
+
+        #hotspot .hotspot-actions .btn i {
+            margin-right: 5px;
+        }
+
+        #hotspot .hotspot-actions .btn-success,
+        #hotspot .hotspot-actions .btn-warning {
+            color: var(--hs-on-bright);
+        }
+
+        body.default-light #hotspot .hotspot-actions .btn-primary,
+        body.default-auto #hotspot .hotspot-actions .btn-primary,
+        body.default-dark #hotspot .hotspot-actions .btn-primary {
+            background-image: linear-gradient(120deg, #a30f2b, #d61f42);
+        }
+
+        @media (max-width: 767px) {
+            #hotspot .hotspot-hero {
+                align-items: flex-start;
+                gap: 14px;
+                padding: 18px;
+            }
+
+            #hotspot .hotspot-hero-icon {
+                width: 46px;
+                height: 46px;
+                border-radius: 14px;
+                font-size: 20px;
+            }
+
+            #hotspot .hotspot-state {
+                font-size: 21px;
+            }
+
+            #hotspot .hotspot-note,
+            #hotspot .hotspot-feedback {
+                padding-right: 18px;
+                padding-left: 18px;
+            }
+
+            #hotspot .hotspot-section {
+                padding: 18px;
+            }
+
+            #hotspot .hotspot-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 14px;
+            }
+
+            #hotspot .hotspot-detail {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 4px;
+            }
+
+            #hotspot .hotspot-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #hotspot .hotspot-action-group,
+            #hotspot .hotspot-action-group--end {
+                width: 100%;
+                margin-left: 0;
+            }
+
+            #hotspot .hotspot-action-group .btn {
+                flex: 1 1 auto;
+                min-height: 42px;
+            }
+        }
+    </style>
     <noscript><link rel="stylesheet" href="/admin/vendor/js-warn/js-warn.css"></noscript>
     <script src="/admin/vendor/jquery/jquery.min.js"></script>
     <script src="/admin/vendor/bootstrap/js/bootstrap.min.js"></script>
@@ -224,6 +644,9 @@
     </aside>
     <div class="content-wrapper">
         <section class="content">
+<div class="content-header">
+    <h1>Hotspot <small>Share this computer's internet connection over Wi-Fi</small></h1>
+</div>
 <div class="row">
     <!-- The hotspot is a component of its own (zanhole-hotspot.exe). This card
          saves the settings that component reads, and reports what Windows says
@@ -232,71 +655,153 @@
     <div class="col-md-12">
         <div class="box" id="hotspot">
             <div class="box-header with-border">
-                <h3 class="box-title">Hotspot</h3>
+                <div>
+                    <h3 class="box-title">Mobile hotspot</h3>
+                    <p class="hotspot-subtitle">Saved settings and the live Windows state.</p>
+                </div>
                 <div class="box-tools pull-right">
-                    <button type="button" id="hotspot-refresh" class="btn btn-box-tool" title="Refresh hotspot state">
-                        <i class="fa fa-sync"></i>
+                    <button type="button" id="hotspot-refresh" class="btn btn-box-tool" title="Refresh hotspot state" aria-label="Refresh hotspot state">
+                        <i class="fa fa-sync" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
             <div class="box-body">
-                <p class="help-block">Zan-hole Hotspot turns this computer into a Wi-Fi access point. The network name, password, security, band and sign-in start are saved here; <strong>Apply now</strong> restarts the hotspot with them and starts it if it is stopped. The password is encrypted for this computer and is never shown again.</p>
-                <table class="table table-striped table-bordered nowrap">
-                    <tbody>
-                        <tr>
-                            <td data-label="Component">State</td>
-                            <td data-label="State" id="hotspot-state">-</td>
-                        </tr>
-                        <tr>
-                            <td data-label="Component"><label for="hotspot-ssid">Network name</label></td>
-                            <td data-label="Setting"><input type="text" class="form-control" id="hotspot-ssid" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Zan-hole"></td>
-                        </tr>
-                        <tr>
-                            <td data-label="Component"><label for="hotspot-security">Security</label></td>
-                            <td data-label="Setting">
-                                <select class="form-control" id="hotspot-security">
-                                    <option value="wpa2">WPA2-Personal</option>
-                                    <option value="wpa3transition">WPA3/WPA2 transition</option>
-                                    <option value="wpa3">WPA3-Personal</option>
-                                </select>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="Component"><label for="hotspot-band">Band</label></td>
-                            <td data-label="Setting">
-                                <select class="form-control" id="hotspot-band">
-                                    <option value="auto">Automatic</option>
-                                    <option value="2.4">2.4 GHz</option>
-                                    <option value="5">5 GHz</option>
-                                    <option value="6">6 GHz</option>
-                                </select>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="Component"><label for="hotspot-password">Password</label></td>
-                            <td data-label="Setting">
-                                <input type="password" class="form-control" id="hotspot-password" minlength="8" maxlength="63" autocomplete="new-password" spellcheck="false" placeholder="Leave blank to keep the saved password">
-                                <span class="help-block" style="margin: 5px 0 0;">Between 8 and 63 characters. The saved password is never shown.</span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="Component"><label for="hotspot-autostart">Starts with Windows</label></td>
-                            <td data-label="Setting">
-                                <div class="checkbox">
-                                    <label><input type="checkbox" id="hotspot-autostart"> Start the hotspot when this user signs in</label>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="Component">Connected devices</td>
-                            <td data-label="Setting" id="hotspot-clients">-</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <button type="button" id="hotspot-save" class="btn btn-primary" disabled><i class="fa fa-save"></i> Save settings</button>
-                <button type="button" id="hotspot-apply" class="btn btn-success" disabled><i class="fa fa-play"></i> Apply now</button>
-                <p id="hotspot-saved" class="help-block"></p>
-                <p id="hotspot-note" class="help-block"></p>
+                <div class="hotspot-hero">
+                    <div class="hotspot-hero-icon" aria-hidden="true"><i class="fa fa-wifi"></i></div>
+                    <div class="hotspot-hero-copy">
+                        <span class="hotspot-eyebrow">Current state</span>
+                        <div class="hotspot-state" id="hotspot-state" aria-live="polite">-</div>
+                        <p class="hotspot-hero-text">The settings below are saved for the next apply; the status comes from Windows.</p>
+                    </div>
+                </div>
+                <p class="hotspot-note" id="hotspot-note" aria-live="polite"></p>
+
+                <section class="hotspot-section">
+                    <div class="hotspot-section-head">
+                        <h4>Network</h4>
+                        <p>The name and credentials devices use to connect.</p>
+                    </div>
+                    <div class="hotspot-grid">
+                        <div class="hotspot-field">
+                            <label for="hotspot-ssid">Network name</label>
+                            <input type="text" class="form-control" id="hotspot-ssid" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Zan-hole">
+                        </div>
+                        <div class="hotspot-field">
+                            <label for="hotspot-password">Password</label>
+                            <input type="password" class="form-control" id="hotspot-password" minlength="8" maxlength="63" autocomplete="new-password" spellcheck="false" placeholder="Leave blank to keep the saved password">
+                            <p class="hotspot-help">8–63 characters. Encrypted for this computer; leave blank to keep the saved password.</p>
+                        </div>
+                        <div class="hotspot-field">
+                            <label for="hotspot-security">Security</label>
+                            <select class="form-control" id="hotspot-security">
+                                <option value="wpa2">WPA2-Personal</option>
+                                <option value="wpa3transition">WPA3/WPA2 transition</option>
+                                <option value="wpa3">WPA3-Personal</option>
+                            </select>
+                        </div>
+                        <div class="hotspot-field">
+                            <label for="hotspot-band">Band</label>
+                            <select class="form-control" id="hotspot-band">
+                                <option value="auto">Automatic</option>
+                                <option value="2.4">2.4 GHz</option>
+                                <option value="5">5 GHz</option>
+                                <option value="6">6 GHz</option>
+                            </select>
+                        </div>
+                        <div class="hotspot-inline-note hotspot-field--wide">
+                            <i class="fa fa-circle-info" aria-hidden="true"></i>
+                            <span>Windows always broadcasts the network name; it cannot be hidden from nearby devices.</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="hotspot-section">
+                    <div class="hotspot-section-head">
+                        <h4>Connection</h4>
+                        <p>Where the internet comes from and how the hotspot behaves.</p>
+                    </div>
+                    <div class="hotspot-grid">
+                        <div class="hotspot-field">
+                            <label for="hotspot-source">Share connection from</label>
+                            <select class="form-control" id="hotspot-source">
+                                <option value="">Automatic (Windows default)</option>
+                            </select>
+                            <p class="hotspot-help">The internet connection the hotspot shares. This is the Windows Settings “Share my internet connection from” choice.</p>
+                        </div>
+                        <div class="hotspot-field">
+                            <label for="hotspot-adapter">Broadcast adapter</label>
+                            <select class="form-control" id="hotspot-adapter">
+                                <option value="">Automatic</option>
+                            </select>
+                            <p class="hotspot-help">The Wi-Fi adapter that broadcasts. Automatic lets Windows choose.</p>
+                        </div>
+                        <div class="hotspot-field">
+                            <label for="hotspot-auto-off">Turn off when idle</label>
+                            <select class="form-control" id="hotspot-auto-off">
+                                <option value="keep">Use the Windows setting</option>
+                                <option value="on">After 5 minutes without devices</option>
+                                <option value="off">Never</option>
+                            </select>
+                        </div>
+                        <div class="hotspot-field">
+                            <label for="hotspot-performance">Tethering priority</label>
+                            <select class="form-control" id="hotspot-performance">
+                                <option value="default">Normal</option>
+                                <option value="tethering">Prioritise this hotspot</option>
+                            </select>
+                            <p class="hotspot-help">Applies to this run only; Windows cannot save it. It may make Settings show the hotspot as temporarily configured.</p>
+                        </div>
+                        <div class="hotspot-field hotspot-field--wide">
+                            <label class="hotspot-check" for="hotspot-autostart">
+                                <input type="checkbox" id="hotspot-autostart">
+                                <span>
+                                    <strong>Start with Windows</strong>
+                                    <small>Start the hotspot when this user signs in.</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="hotspot-section">
+                    <div class="hotspot-section-head">
+                        <h4>Activity</h4>
+                        <p>What Windows reports for the live access point.</p>
+                    </div>
+                    <dl class="hotspot-details">
+                        <div class="hotspot-detail">
+                            <dt>Live configuration</dt>
+                            <dd id="hotspot-live">-</dd>
+                        </div>
+                        <div class="hotspot-detail">
+                            <dt>Connected devices</dt>
+                            <dd id="hotspot-clients">-</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="hotspot-section">
+                    <p id="hotspot-saved" class="hotspot-feedback" aria-live="polite"></p>
+                    <div class="hotspot-actions">
+                        <div class="hotspot-action-group">
+                            <button type="button" id="hotspot-save" class="btn btn-default" disabled><i class="fa fa-save" aria-hidden="true"></i> Save settings</button>
+                            <button type="button" id="hotspot-apply" class="btn btn-primary" disabled><i class="fa fa-play" aria-hidden="true"></i> Apply now</button>
+                        </div>
+                        <div class="hotspot-action-group hotspot-action-group--end">
+                            <button type="button" id="hotspot-start" class="btn btn-success" disabled><i class="fa fa-play" aria-hidden="true"></i> Start</button>
+                            <button type="button" id="hotspot-stop" class="btn btn-warning" disabled><i class="fa fa-stop" aria-hidden="true"></i> Stop</button>
+                            <button type="button" id="hotspot-restart" class="btn btn-default" disabled><i class="fa fa-rotate-right" aria-hidden="true"></i> Restart</button>
+                        </div>
+                    </div>
+                    <div class="hotspot-warning">
+                        <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+                        <div>
+                            <strong>Stop may not complete on every Windows build.</strong>
+                            <p>Some Windows builds refuse <code>StopTetheringAsync</code>, so Stop or Restart may show an error instead of stopping and can leave Windows reporting Unknown. Start or the Windows Settings toggle recovers it. <a href="ms-settings:network-mobilehotspot">Open Mobile hotspot settings</a>.</p>
+                        </div>
+                    </div>
+                    <p class="hotspot-help">Apply now saves these settings and starts or reconfigures the hotspot. Start uses the saved settings; Stop cancels the automatic restart; Restart stops and then starts the saved settings again.</p>
+                </section>
             </div>
         </div>
     </div>

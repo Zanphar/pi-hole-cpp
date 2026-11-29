@@ -44,6 +44,26 @@ function hotspotNote(data) {
   return "";
 }
 
+// The share source and adapter choices come from Windows.  Keep a saved value
+// visible even when that connection is currently away, so Apply does not
+// silently change the choice.
+function fillHotspotSelect(selector, items, selected, placeholder, currentSuffix) {
+  const $select = $(selector);
+  $select.empty().append($("<option>").val("").text(placeholder));
+  let found = false;
+  (items || []).forEach(function (item) {
+    if (!item || !item.id) return;
+    let label = item.name || item.id;
+    if (currentSuffix && item.current) label += currentSuffix;
+    $select.append($("<option>").val(item.id).text(label));
+    if (item.id === selected) found = true;
+  });
+  if (selected && !found) {
+    $select.append($("<option>").val(selected).text("Unavailable (" + selected + ")"));
+  }
+  $select.val(selected || "");
+}
+
 function updateHotspot() {
   return $.ajax({ url: "/api/diagnostics/hotspot", method: "GET", dataType: "json" })
     .done(function (data) {
@@ -60,16 +80,50 @@ function updateHotspot() {
           data.password_set ? "Leave blank to keep the saved password" : "Enter a password"
         );
       const editable = !!data.installed;
+      fillHotspotSelect(
+        "#hotspot-source",
+        data.sources,
+        data.source,
+        "Automatic (Windows default)",
+        " (current)"
+      );
+      fillHotspotSelect(
+        "#hotspot-adapter",
+        data.adapters,
+        data.adapter,
+        "Automatic"
+      );
+      $("#hotspot-auto-off").val(data.auto_off || "keep");
+      $("#hotspot-performance").val(data.performance || "default");
       $(
-        "#hotspot-ssid, #hotspot-password, #hotspot-security, #hotspot-band, #hotspot-autostart"
+        "#hotspot-ssid, #hotspot-password, #hotspot-security, #hotspot-band, #hotspot-autostart, " +
+          "#hotspot-source, #hotspot-adapter, #hotspot-auto-off, #hotspot-performance"
       ).prop("disabled", !editable);
-      $("#hotspot-save, #hotspot-apply").prop("disabled", !editable);
+      $("#hotspot-save, #hotspot-apply, #hotspot-start, #hotspot-stop, #hotspot-restart")
+        .prop("disabled", !editable);
+
+      const live = [];
+      if (data.live_ssid) live.push("name " + data.live_ssid);
+      if (data.live_band) live.push("band " + data.live_band + " GHz");
+      if (data.live_auth) live.push(data.live_auth.toUpperCase());
+      if (data.source_name) live.push("sharing " + data.source_name);
+      if (data.adapter_name) live.push("adapter " + data.adapter_name);
+      $("#hotspot-live").text(live.length ? live.join(" · ") : "-");
+
       let devices = "";
       if (data.state === "on") {
         devices =
           data.max_clients > 0
             ? data.clients + " of " + data.max_clients + " devices connected"
             : data.clients + " devices connected";
+      }
+      if (data.client_list && data.client_list.length) {
+        const details = data.client_list.map(function (client) {
+          const hosts =
+            client.hosts && client.hosts.length ? " (" + client.hosts.join(", ") + ")" : "";
+          return client.mac + hosts;
+        });
+        devices += (devices ? ": " : "") + details.join("; ");
       }
       $("#hotspot-clients").text(devices || "-");
       $("#hotspot-note").text(hotspotNote(data));
@@ -94,7 +148,9 @@ $(function () {
         .text("The password must be between 8 and 63 characters.");
       return;
     }
-    $("#hotspot-save, #hotspot-apply").prop("disabled", true);
+    $(
+      "#hotspot-save, #hotspot-apply, #hotspot-start, #hotspot-stop, #hotspot-restart"
+    ).prop("disabled", true);
     button.find("i, svg").addClass("fa-spin");
     $("#hotspot-saved")
       .removeClass("text-danger text-success")
@@ -104,6 +160,10 @@ $(function () {
       security: $("#hotspot-security").val(),
       band: $("#hotspot-band").val(),
       autostart: $("#hotspot-autostart").prop("checked"),
+      source: $("#hotspot-source").val(),
+      adapter: $("#hotspot-adapter").val(),
+      auto_off: $("#hotspot-auto-off").val(),
+      performance: $("#hotspot-performance").val(),
       apply: apply,
     };
     // An empty field means "keep the saved password"; do not send it at all.
@@ -117,8 +177,11 @@ $(function () {
     })
       .done(function (data) {
         const message = data.message || (apply ? "Applied." : "Saved.");
+        // A successful apply can still carry a warning, such as Windows
+        // refusing to store its own copy of the settings.
+        const note = data.apply_warning ? " " + data.apply_warning + "." : "";
         $("#hotspot-saved")
-          .text(message)
+          .text(message + note)
           .toggleClass("text-danger", !!data.apply_error)
           .toggleClass("text-success", apply && !data.apply_error);
       })
@@ -143,6 +206,53 @@ $(function () {
   });
   $("#hotspot-apply").on("click", function () {
     saveHotspot(true);
+  });
+
+  // Start, Stop and Restart act on the saved settings.  Start is a no-op when
+  // the hotspot is already running; Restart is the explicit stop-and-start.
+  const controlHotspot = function (action, button) {
+    if (button.prop("disabled")) return;
+    $(
+      "#hotspot-save, #hotspot-apply, #hotspot-start, #hotspot-stop, #hotspot-restart"
+    ).prop("disabled", true);
+    button.find("i, svg").addClass("fa-spin");
+    $("#hotspot-saved")
+      .removeClass("text-danger text-success")
+      .text(action === "stop" ? "Stopping…" : action === "restart" ? "Restarting…" : "Starting…");
+    $.ajax({
+      url: "/api/hotspot/control",
+      method: "POST",
+      contentType: "application/json",
+      dataType: "json",
+      data: JSON.stringify({ action: action }),
+    })
+      .done(function (data) {
+        const note = data.apply_warning ? " " + data.apply_warning + "." : "";
+        $("#hotspot-saved").removeClass("text-danger").addClass("text-success");
+        $("#hotspot-saved").text((data.message || "Done.") + note);
+      })
+      .fail(function (data) {
+        const message =
+          data.responseJSON && data.responseJSON.error && data.responseJSON.error.message;
+        $("#hotspot-saved")
+          .removeClass("text-success")
+          .addClass("text-danger")
+          .text(message || "The hotspot did not answer.");
+        apiFailure(data);
+      })
+      .always(function () {
+        button.find("i, svg").removeClass("fa-spin");
+        updateHotspot();
+      });
+  };
+  $("#hotspot-start").on("click", function () {
+    controlHotspot("start", $(this));
+  });
+  $("#hotspot-stop").on("click", function () {
+    controlHotspot("stop", $(this));
+  });
+  $("#hotspot-restart").on("click", function () {
+    controlHotspot("restart", $(this));
   });
 
   $("#hotspot-refresh").on("click", function () {
