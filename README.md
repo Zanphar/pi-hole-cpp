@@ -1,3 +1,5 @@
+## This project aims to port Pi-hole to C++ and introduce new features that improve both its functionality and performance.
+
 The Zan-hole is a [DNS sinkhole](https://en.wikipedia.org/wiki/DNS_Sinkhole) that protects your devices from unwanted content without installing any client-side software.
 
 - **Easy-to-install**: our dialogs walk you through the simple installation process in less than ten minutes
