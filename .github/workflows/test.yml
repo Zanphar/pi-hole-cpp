@@ -32,7 +32,7 @@ jobs:
           display-engine: sarif-fmt
 
       - name: Secret Scanning with TruffleHog
-        uses: trufflesecurity/trufflehog@b2b0a92070f206ab7b5a1105d82a7f2f48d92341 #v3.99.0
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 #v3.100.1
         with:
           extra_args: --results=verified,unknown
 
@@ -102,7 +102,7 @@ jobs:
       # packaging script read is uploaded: the test registrations and the
       # Release output. Object files, logs, project files and PDBs are dropped.
       - name: Upload the Windows build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         with:
           name: windows-release-build
           path: |
@@ -136,7 +136,7 @@ jobs:
           }
 
       - name: Download the Windows build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 #v8.0.2
         with:
           name: windows-release-build
           path: cpp/build
@@ -208,7 +208,7 @@ jobs:
 
       - name: Upload test log
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         with:
           name: windows-service-test-log
           path: windows-service-test.log
@@ -237,7 +237,7 @@ jobs:
           }
 
       - name: Download the Windows build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 #v8.0.2
         with:
           name: windows-release-build
           path: cpp/build
@@ -298,7 +298,7 @@ jobs:
 
       - name: Upload test log
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         with:
           name: windows-ctest-elevated-log
           path: windows-ctest-elevated.log
@@ -326,7 +326,7 @@ jobs:
           }
 
       - name: Download the Windows build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 #v8.0.2
         with:
           name: windows-release-build
           path: cpp/build
