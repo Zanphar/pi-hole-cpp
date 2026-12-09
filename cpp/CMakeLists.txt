@@ -258,6 +258,7 @@ add_library(zanhole_ftl_core STATIC
   src/ftl_dhcp.cpp
   src/ftl_dhcpv6.cpp
   src/ftl_history.cpp
+  src/ftl_sqlite.cpp
   src/query_store.cpp
   src/ftl_ntp.cpp
   src/totp.cpp

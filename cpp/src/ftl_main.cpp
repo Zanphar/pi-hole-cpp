@@ -5,6 +5,7 @@
 #include "zanhole/ftl.hpp"
 
 #include "ftl_net.hpp"
+#include "ftl_sqlite.hpp"
 #include "zanhole/config.hpp"
 #include "zanhole/dhcp.hpp"
 #include "zanhole/dhcpv6.hpp"
@@ -147,25 +148,6 @@ int run_config(const std::vector<std::string>& args) {
         return 1;
     }
     return 0;
-}
-
-std::string find_sqlite3() {
-    const std::string override = paths::env_or("ZANHOLE_SQLITE", "");
-    if (!override.empty()) return override;
-
-    if (auto found = fsx::which("sqlite3")) {
-        if (!iequals(found->string(), platform::self_exe())) return found->string();
-    }
-    if (platform::is_windows()) {
-        const std::vector<std::string> candidates = {
-            path_join(paths::bin_dir(), "sqlite3.exe"),
-            path_join(paths::data_dir(), "sqlite3.exe"),
-            path_join(paths::install_dir(), "sqlite3.exe"),
-        };
-        for (const auto& candidate : candidates)
-            if (fsx::is_file(candidate)) return candidate;
-    }
-    return {};
 }
 
 // The clone replaces the FTL binary, so `zanhole-FTL sqlite3` must hand the

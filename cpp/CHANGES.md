@@ -30,6 +30,19 @@ that does not complete instead of reporting success.
 
 ### Fixed
 
+- `zanhole-FTL` names the gravity database and the reason in its log when it
+  cannot read it, instead of printing `loaded 0 blocked domains` as if the
+  database were healthy and empty. A damaged or unreadable `gravity.db` now
+  says that lookups are not filtered.
+- `zanhole -g -r recover` runs the sqlite3 binary the installation is
+  configured for (`ZANHOLE_SQLITE`, else the copy beside the binaries) instead
+  of whichever `zanhole-FTL` or `sqlite3` comes first on PATH. A damaged
+  `sqlite3.exe` on PATH made every recovery fail while the working copy was
+  never tried.
+- `zanhole-FTL sqlite3` looks for the sqlite3 installed beside the binaries
+  before any copy on PATH, the same order the rest of the database code uses.
+  A damaged `sqlite3.exe` on PATH used to shadow the working copy for every
+  database call the daemon makes through that command.
 - The Hotspot seals its settings folder, and the generated engine script
   itself, to SYSTEM and Administrators before writing or running the script,
   instead of only when settings are saved. A folder left with weaker
