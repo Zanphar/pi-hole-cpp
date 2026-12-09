@@ -999,11 +999,18 @@ bool database_recovery(GravityContext& ctx, bool force) {
     std::string recovered = ctx.gravity_db + ".recovered";
     fsx::remove_file(recovered);
 
-    std::vector<std::string> recover_args;
-    if (has_command("zanhole-FTL"))
-        recover_args = {"zanhole-FTL", "sqlite3", "-batch", ctx.gravity_db, ".recover"};
-    else
-        recover_args = {"sqlite3", "-batch", ctx.gravity_db, ".recover"};
+    // Use the shell the port is configured for, never one that merely comes
+    // first on PATH: a damaged sqlite3.exe there once shadowed the working copy
+    // and made every recovery fail with "the .recover command failed".
+    std::vector<std::string> recover_args = Db::recover_command(ctx.gravity_db);
+    if (recover_args.empty()) {
+        std::cout << col::over() << "  " << col::cross() << " " << str
+                  << " - no sqlite3 shell is configured or found\n";
+        std::cout << "  " << col::cross() << " Recovery failed. Try \"zanhole -g -r recreate\" "
+                                                "instead.\n";
+        cleanup(ctx, true);
+        return false;
+    }
     Proc recover = run(recover_args);
     if (!recover.ok()) {
         std::cout << col::over() << "  " << col::cross() << " " << str

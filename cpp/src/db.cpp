@@ -11,30 +11,43 @@ namespace zanhole {
 
 namespace {
 
-std::string sqlite_binary() {
-    static const std::string binary = [] {
-        std::string forced = paths::env_or("ZANHOLE_SQLITE", "");
-        if (!forced.empty()) return forced;
-#if defined(_WIN32)
-        // Windows services do not inherit the user's PATH; use the installed
-        // FTL by absolute path so gravity.db can still be read.
-        const std::string installed_ftl = paths::ftl_binary();
-        if (fsx::is_file(installed_ftl)) return installed_ftl;
-#endif
-        if (has_command("zanhole-FTL")) return std::string("zanhole-FTL");
-        if (has_command("sqlite3")) return std::string("sqlite3");
-        return std::string();
-    }();
-    return binary;
-}
-
 bool is_ftl(const std::string& binary) { return contains(binary, "zanhole-FTL"); }
 
-std::vector<std::string> base_args(const std::string& binary, const std::string& db) {
-    // sqlite3 rejects "-ni"; -batch is the non-interactive mode it accepts.
-    if (is_ftl(binary)) return {binary, "sqlite3", "-batch", db};
-    return {binary, "-batch", db};
+}  // namespace
+
+std::string Db::sqlite_binary() {
+    const std::string forced = paths::env_or("ZANHOLE_SQLITE", "");
+    if (!forced.empty()) return forced;
+#if defined(_WIN32)
+    // Prefer the shell installed beside the binaries. PATH can hold an
+    // unrelated or damaged sqlite3.exe that shadows it, and Windows services do
+    // not inherit the user's PATH at all.
+    const std::string installed = paths::bin_dir() + "\\sqlite3.exe";
+    if (fsx::is_file(installed)) return installed;
+    const std::string installed_ftl = paths::ftl_binary();
+    if (fsx::is_file(installed_ftl)) return installed_ftl;
+#endif
+    if (has_command("zanhole-FTL")) return std::string("zanhole-FTL");
+    if (has_command("sqlite3")) return std::string("sqlite3");
+    return std::string();
 }
+
+std::vector<std::string> Db::shell_command(const std::string& binary,
+                                           const std::string& database) {
+    // sqlite3 rejects "-ni"; -batch is the non-interactive mode it accepts.
+    if (is_ftl(binary)) return {binary, "sqlite3", "-batch", database};
+    return {binary, "-batch", database};
+}
+
+std::vector<std::string> Db::recover_command(const std::string& database) {
+    const std::string binary = sqlite_binary();
+    if (binary.empty()) return {};
+    std::vector<std::string> args = shell_command(binary, database);
+    args.push_back(".recover");
+    return args;
+}
+
+namespace {
 
 // The sqlite3 shell is driven through dot-commands so both the FTL wrapper and
 // a plain sqlite3 understand the invocation.
@@ -86,7 +99,7 @@ std::string Db::ident(std::string_view value) {
 }
 
 bool Db::exec(std::string_view sql, std::string* error) {
-    std::string binary = sqlite_binary();
+    std::string binary = Db::sqlite_binary();
     if (binary.empty()) {
         if (error) *error = "no sqlite3 implementation available (zanhole-FTL or sqlite3)";
         return false;
@@ -94,7 +107,7 @@ bool Db::exec(std::string_view sql, std::string* error) {
     std::string script = shell_preamble();
     script.append(sql);
     script += ";\n";
-    Proc proc = run(base_args(binary, path_), script);
+    Proc proc = run(shell_command(binary, path_), script);
     if (!proc.ok()) {
         if (error) *error = trim(proc.err.empty() ? proc.out : proc.err);
         return false;
@@ -112,7 +125,7 @@ bool Db::exec_file(const std::filesystem::path& file, std::string* error) {
 }
 
 std::optional<Db::Rows> Db::query(std::string_view sql, std::string* error) {
-    std::string binary = sqlite_binary();
+    std::string binary = Db::sqlite_binary();
     if (binary.empty()) {
         if (error) *error = "no sqlite3 implementation available (zanhole-FTL or sqlite3)";
         return std::nullopt;
@@ -120,7 +133,7 @@ std::optional<Db::Rows> Db::query(std::string_view sql, std::string* error) {
     std::string script = shell_preamble();
     script.append(sql);
     script += ";\n";
-    Proc proc = run(base_args(binary, path_), script);
+    Proc proc = run(shell_command(binary, path_), script);
     if (!proc.ok()) {
         if (error) *error = trim(proc.err.empty() ? proc.out : proc.err);
         return std::nullopt;
@@ -150,7 +163,7 @@ std::optional<long long> Db::integer(std::string_view sql, std::string* error) {
 
 bool Db::import_csv(const std::filesystem::path& file, std::string_view table,
                     std::string* error) {
-    std::string binary = sqlite_binary();
+    std::string binary = Db::sqlite_binary();
     if (binary.empty()) {
         if (error) *error = "no sqlite3 implementation available (zanhole-FTL or sqlite3)";
         return false;
@@ -170,7 +183,7 @@ bool Db::import_csv(const std::filesystem::path& file, std::string_view table,
     script += "\" ";
     script += ident(table);
     script += "\n";
-    Proc proc = run(base_args(binary, path_), script);
+    Proc proc = run(shell_command(binary, path_), script);
     if (!proc.ok()) {
         if (error) *error = trim(proc.err.empty() ? proc.out : proc.err);
         return false;

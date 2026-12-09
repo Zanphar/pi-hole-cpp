@@ -1148,18 +1148,30 @@ bool install_dependencies() {
         }
         // The service runs as LocalSystem and cannot see the user's PATH, so
         // keep a copy of sqlite3 next to zanhole-FTL for gravity.db reads.
+        // A shell that does not run is worse than none: the copy is what the
+        // daemon and the gravity repair use, so it shadows every other shell.
+        // A copy is therefore only taken from a shell that answers, and a
+        // working copy is never replaced by a broken one from PATH.
         const std::string sqlite_target = paths::bin_dir() + "\\sqlite3.exe";
-        if (auto sqlite = fsx::which("sqlite3")) {
-            if (iequals(sqlite->string(), sqlite_target)) {
-                report_binary("sqlite3.exe", false);
-            } else if (!fsx::mkdir_p(paths::bin_dir(), 0755) ||
-                       !fsx::copy_file(sqlite->string(), sqlite_target)) {
+        auto shell_runs = [](const std::string& path) {
+            if (!fsx::is_file(path)) return false;
+            Proc probe = run({path, "--version"});
+            return probe.ok() && !trim(probe.out).empty();
+        };
+        auto sqlite = fsx::which("sqlite3");
+        const bool installed_runs = shell_runs(sqlite_target);
+        const bool path_runs = sqlite && shell_runs(sqlite->string());
+        if (installed_runs && (!path_runs || iequals(sqlite->string(), sqlite_target))) {
+            report_binary("sqlite3.exe", false);
+        } else if (path_runs && !iequals(sqlite->string(), sqlite_target)) {
+            if (!fsx::mkdir_p(paths::bin_dir(), 0755) ||
+                !fsx::copy_file(sqlite->string(), sqlite_target)) {
                 report_binary("sqlite3.exe", false, "copy failed");
             } else {
                 report_binary("sqlite3.exe", true);
             }
         } else if (fsx::is_file(sqlite_target)) {
-            report_binary("sqlite3.exe", false);
+            report_binary("sqlite3.exe", false, "the copy does not run");
         } else {
             report_binary("sqlite3.exe", false, "not found on PATH");
         }
