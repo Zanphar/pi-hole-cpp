@@ -896,7 +896,7 @@ td.highlight {
 /* ----------------------------------------------------------------- forms -- */
 
 /* The bundled themes style select.form-control at the same specificity, so the
-   class is doubled to keep these declarations ahead of them. */
+    class is doubled to keep these declarations ahead of them. */
 .form-control.form-control {
   background: var(--ph-input-bg);
   border: 1px solid var(--ph-border);
@@ -1510,8 +1510,8 @@ hr.hr-small {
 }
 
 /* Light/dark switch in the navbar, added by footer.js. The icon shows the
-   palette the click switches to. Center it over the full header height so it
-   lines up with the hostname instead of sitting at the top of the navbar. */
+    palette the click switches to. Center it over the full header height so it
+    lines up with the hostname instead of sitting at the top of the navbar. */
 .main-header .navbar-custom-menu .theme-toggle > a {
   cursor: pointer;
   font-size: 16px;
@@ -1538,9 +1538,9 @@ hr.hr-small {
 /* ------------------------------------------------------------- phones ----- */
 
 /* Phones get an overlay drawer instead of the column that pushes the page
-   sideways. AdminLTE slides the content 230px to the right when the menu is
-   open, which pushes most of a 390px screen out of view, so the content is
-   kept in place and dimmed instead. */
+    sideways. AdminLTE slides the content 230px to the right when the menu is
+    open, which pushes most of a 390px screen out of view, so the content is
+    kept in place and dimmed instead. */
 @media (max-width: 767px) {
   body.sidebar-open .content-wrapper,
   body.sidebar-open .main-footer {
@@ -1555,8 +1555,8 @@ hr.hr-small {
     z-index: 1020;
     width: min(86vw, 300px);
     /* AdminLTE only translates the default 230px drawer off-screen, so a
-       wider drawer kept a rail on top of the page content. Slide it fully
-       out instead; body.sidebar-open brings it back. */
+        wider drawer kept a rail on top of the page content. Slide it fully
+        out instead; body.sidebar-open brings it back. */
     transform: translateX(-100%);
   }
 
@@ -1565,8 +1565,8 @@ hr.hr-small {
   }
 
   /* Dim the page behind the drawer. The overlay does not take pointer events
-     so a tap on the page reaches the content, where footer.js closes the
-     drawer. */
+      so a tap on the page reaches the content, where footer.js closes the
+      drawer. */
   body.sidebar-open::after {
     content: "";
     position: fixed;
@@ -1577,7 +1577,7 @@ hr.hr-small {
   }
 
   /* Comfortable tap targets, measured at 390x800 where the menu button was
-     50x30 with an icon of no size and menu entries were 41px high. */
+      50x30 with an icon of no size and menu entries were 41px high. */
   .main-header .sidebar-toggle,
   .main-header .sidebar-toggle-svg {
     min-width: 54px;
@@ -1647,8 +1647,8 @@ hr.hr-small {
   }
 
   /* The settings save bar is fixed to the viewport, so stretch it across the
-     screen, keep it clear of the home indicator and give the page enough
-     bottom padding to scroll past it. */
+      screen, keep it clear of the home indicator and give the page enough
+      bottom padding to scroll past it. */
   .save-button-container {
     left: 12px;
     right: 12px;
@@ -1704,9 +1704,9 @@ hr.hr-small {
 }
 
 /* Adapter picker in the DNS monitoring box. Bootstrap's checkbox styles hang
-   the input 20px to the left with a negative margin, which pushes it outside
-   the box padding, so the rows are laid out here instead: the box lines up with
-   the switch above the list and the adapter name follows it. */
+    the input 20px to the left with a negative margin, which pushes it outside
+    the box padding, so the rows are laid out here instead: the box lines up with
+    the switch above the list and the adapter name follows it. */
 .dns-monitor-adapters .checkbox {
   display: flex;
   align-items: flex-start;
@@ -1829,8 +1829,8 @@ hr.hr-small {
   }
 
   /* DataTables keeps cells on one line and zan-hole.css gives the domain cell
-     a 200px minimum, which is what made the table wider than the phone. Let
-     cells wrap and drop that minimum so the remaining columns fit. */
+      a 200px minimum, which is what made the table wider than the phone. Let
+      cells wrap and drop that minimum so the remaining columns fit. */
   #all-queries td,
   #all-queries th {
     white-space: normal;
@@ -1839,7 +1839,7 @@ hr.hr-small {
   }
 
   /* DataTables gives the columns percentage widths that leave the time column
-     too narrow once the others are hidden; size the visible ones by content. */
+      too narrow once the others are hidden; size the visible ones by content. */
   #all-queries > thead > tr > th {
     width: auto !important;
   }
