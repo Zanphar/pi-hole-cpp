@@ -40,6 +40,9 @@ int ftl_check_update(const std::string& binary);
 bool ftl_detect(const std::string& binary, const std::string& preamble);
 
 bool create_zanhole_user();
+// Creates /etc/pihole, /var/log/pihole and /run/pihole links for the published
+// pihole-FTL binary when those paths do not already exist (POSIX only).
+bool ensure_ftl_compat_paths();
 
 // Add or remove a directory in the machine-wide PATH (Windows only). Adding is
 // idempotent, and removing also clears entries left by earlier installs. Returns

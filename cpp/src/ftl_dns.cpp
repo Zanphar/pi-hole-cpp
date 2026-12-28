@@ -540,7 +540,7 @@ class DnsServer {
 
     void arm_watches() {
         watch_.clear();
-        watch_.push_back(path_join(paths::config_dir(), "zanhole.toml"));
+        watch_.push_back(paths::config_file());
         watch_.push_back(platform::hosts_file());
         watch_.push_back(cfg::gravity_db());
         watch_.push_back(lease_file());

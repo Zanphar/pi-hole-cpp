@@ -46,29 +46,44 @@ std::string rooted(std::string_view path) {
 
 std::string data_dir() { return env_or("ZANHOLE_DATA_DIR", platform::data_dir()); }
 
+namespace {
+// When ZANHOLE_DATA_DIR is set it already names the full data directory (the
+// tests point it at a private root), so a default child there must not be
+// rooted a second time.
+std::string windows_data_subdir(std::string_view suffix) {
+    if (!env_or("ZANHOLE_DATA_DIR", "").empty()) return data_dir() + std::string(suffix);
+    return rooted(data_dir() + std::string(suffix));
+}
+}  // namespace
+
 std::string config_dir() {
     return env_or("ZANHOLE_CONFIG_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\etc" : "/etc/zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\etc")
+                                         : rooted("/etc/zanhole"));
 }
 
 std::string install_dir() {
     return env_or("ZANHOLE_INSTALL_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\opt" : "/opt/zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\opt")
+                                         : rooted("/opt/zanhole"));
 }
 
 std::string bin_dir() {
     return env_or("ZANHOLE_BIN_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\bin" : "/usr/local/bin"));
+                  platform::is_windows() ? windows_data_subdir("\\bin")
+                                         : rooted("/usr/local/bin"));
 }
 
 std::string repo_dir() {
     return env_or("ZANHOLE_REPO_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\.zanhole" : "/etc/.zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\.zanhole")
+                                         : rooted("/etc/.zanhole"));
 }
 
 std::string log_dir() {
     return env_or("ZANHOLE_LOG_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\logs" : "/var/log/zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\logs")
+                                         : rooted("/var/log/zanhole"));
 }
 
 // The last good copy of the package the boot check restores from. It lives
@@ -76,19 +91,20 @@ std::string log_dir() {
 // from the bin directory, where the image it wants to put back is the damaged
 // one, and a machine starting up has neither the build tree nor a network.
 std::string pkg_dir() {
-    const std::string fallback = platform::is_windows() ? rooted(data_dir() + "\\pkg")
+    const std::string fallback = platform::is_windows() ? windows_data_subdir("\\pkg")
                                                         : install_dir() + "/pkg";
     return env_or("ZANHOLE_PKG_DIR", fallback);
 }
 
 std::string run_dir() {
     return env_or("ZANHOLE_RUN_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\run" : "/run"));
+                  platform::is_windows() ? windows_data_subdir("\\run") : rooted("/run"));
 }
 
 std::string web_root() {
     return env_or("ZANHOLE_WEB_ROOT",
-                  rooted(platform::is_windows() ? data_dir() + "\\www" : "/var/www/html"));
+                  platform::is_windows() ? windows_data_subdir("\\www")
+                                         : rooted("/var/www/html"));
 }
 
 std::string versions_file() { return config_dir() + "/versions"; }
@@ -122,6 +138,16 @@ std::string ftl_binary() {
 std::string pid_file() {
     return env_or("ZANHOLE_FTL_PID_FILE", run_dir() + (platform::is_windows() ? "\\" : "/") +
                                               "zanhole-FTL.pid");
+}
+
+std::string config_file() {
+    const std::string sep = platform::is_windows() ? "\\" : "/";
+    if (platform::is_windows()) return config_dir() + sep + "zanhole.toml";
+    const std::string pihole = config_dir() + sep + "pihole.toml";
+    if (fsx::exists(pihole)) return pihole;
+    const std::string legacy = config_dir() + sep + "zanhole.toml";
+    if (fsx::exists(legacy)) return legacy;
+    return pihole;
 }
 
 }  // namespace paths
@@ -238,7 +264,7 @@ class TomlConfig {
 };
 
 std::optional<std::string> toml_value(std::string_view key) {
-    TomlConfig config = TomlConfig::load(paths::config_dir() + "/zanhole.toml");
+    TomlConfig config = TomlConfig::load(paths::config_file());
     return config.get(key);
 }
 
@@ -345,6 +371,18 @@ namespace {
 // process must always answer from the file instead of launching a copy.
 bool ftl_process() { return std::getenv("ZANHOLE_FTL_INTERNAL") != nullptr; }
 
+// The published pihole-FTL reports its compiled-in paths. Map them to the
+// paths Zan-hole uses, just as the shell helpers do.
+std::string map_ftl_path(std::string value) {
+    const std::string etc = "/etc/pihole";
+    if (value == etc) return paths::config_dir();
+    if (starts_with(value, etc + "/")) return paths::config_dir() + value.substr(etc.size());
+    const std::string log = "/var/log/pihole";
+    if (value == log) return paths::log_dir();
+    if (starts_with(value, log + "/")) return paths::log_dir() + value.substr(log.size());
+    return value;
+}
+
 }  // namespace
 
 std::string get(std::string_view key, std::string_view fallback) {
@@ -352,7 +390,7 @@ std::string get(std::string_view key, std::string_view fallback) {
     if (!ftl_process() && has_command(paths::ftl_binary())) {
         Proc proc = run({paths::ftl_binary(), "--config", "-q", key_string});
         if (proc.ok()) {
-            std::string value = rtrim(proc.out);
+            std::string value = map_ftl_path(rtrim(proc.out));
             if (!unset_value(value)) return value;
         }
     }
@@ -366,12 +404,18 @@ int set(std::string_view key, std::string_view value) {
     if (has_command(paths::ftl_binary())) {
         Proc proc = run({paths::ftl_binary(), "--config", std::string(key), std::string(value)});
         if (proc.status == 5) return 5;  // set through an environment variable
-        if (proc.ok()) return 0;
+        if (proc.ok()) {
+            // The CLI writes as root, but the service runs as zanhole. Hand
+            // the file back so the unprivileged service can still save it.
+            if (!platform::is_windows() && is_root())
+                fsx::chown_path(paths::config_file(), "zanhole", "zanhole");
+            return 0;
+        }
     }
 
-    // Without a running FTL (always the case on Windows), edit zanhole.toml.
+    // Without a running FTL (always the case on Windows), edit the TOML file.
     std::string error;
-    if (toml_set(paths::config_dir() + "/zanhole.toml", key, value, &error)) {
+    if (toml_set(paths::config_file(), key, value, &error)) {
         request_reload();
         return 0;
     }
@@ -412,7 +456,7 @@ void request_reload() {
 
 int file_set(std::string_view key, std::string_view value) {
     std::string error;
-    if (toml_set(paths::config_dir() + "/zanhole.toml", key, value, &error)) {
+    if (toml_set(paths::config_file(), key, value, &error)) {
         request_reload();
         return 0;
     }

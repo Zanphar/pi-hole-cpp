@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 project(zanhole_cpp VERSION 6.156.24 LANGUAGES CXX)
 
+if(MSVC)
+  # Status glyphs are universal character names in narrow strings. Encode them
+  # as UTF-8, not the build machine's code page, which turns them into '?'.
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
+endif()
+
 if(WIN32)
   # Resource compiler for the multi-resolution icons embedded in the binaries.
   enable_language(RC)
@@ -258,6 +264,7 @@ add_library(zanhole_ftl_core STATIC
   src/ftl_dhcp.cpp
   src/ftl_dhcpv6.cpp
   src/ftl_history.cpp
+  src/ftl_sqlite.cpp
   src/query_store.cpp
   src/ftl_ntp.cpp
   src/totp.cpp

@@ -1271,8 +1271,8 @@ table.dataTable tbody > tr > .selected {
 }
 
 /* The admin pages use the Bootstrap 4 display helper, but the vendored
-   framework is Bootstrap 3, which does not ship it. Without this rule the
-   boxes that scripts hide and show by toggling "d-none" stay visible. */
+    framework is Bootstrap 3, which does not ship it. Without this rule the
+    boxes that scripts hide and show by toggling "d-none" stay visible. */
 .d-none {
   display: none !important;
 }
@@ -1616,7 +1616,7 @@ textarea.field-sizing-content {
 }
 
 /* Unsorted, ascending and descending markers; drawn with characters so they
-   do not depend on Font Awesome replacing an <i> with an <svg> */
+    do not depend on Font Awesome replacing an <i> with an <svg> */
 #interface-entries th[data-sort]::after {
   content: " \25b4\25be";
   opacity: 0.35;

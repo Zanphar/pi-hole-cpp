@@ -152,7 +152,7 @@ main() {
     local funcOutput
     funcOutput=$(get_binary_name) #Store output of get_binary_name here
     local binary
-    binary="zanhole-FTL${funcOutput##*zanhole-FTL}" #binary name will be the last line of the output of get_binary_name (it always begins with zanhole-FTL)
+    binary="pihole-FTL${funcOutput##*pihole-FTL}" #binary name will be the last line of the output of get_binary_name (it always begins with pihole-FTL)
 
     if FTLcheckUpdate "${binary}" &>/dev/null; then
         FTL_update=true

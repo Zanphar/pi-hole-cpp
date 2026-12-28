@@ -473,6 +473,13 @@ void BlockingEngine::load(const FtlConfig& config) {
     clear_unlocked();
 
     const std::string gravity = cfg::gravity_db();
+    // Empty when the rules were read, otherwise the reason they were not. A
+    // database that exists but cannot be read must never look like a healthy
+    // but empty one: that is how a damaged gravity.db blocked nothing while the
+    // log said "loaded 0 blocked domains".
+    std::string gravity_error;
+    if (fsx::is_file(gravity) && !Db::sqlite_available())
+        gravity_error = "no sqlite3 shell is available";
     if (Db::sqlite_available() && fsx::is_file(gravity)) {
         Db db(gravity);
         // Group assignments per adlist (only those that differ from the
@@ -494,9 +501,11 @@ void BlockingEngine::load(const FtlConfig& config) {
             }
         }
 
+        std::string query_error;
         if (auto rows = db.query(
                 "SELECT gravity.domain, gravity.adlist_id FROM gravity "
-                "JOIN adlist ON adlist.id = gravity.adlist_id WHERE adlist.enabled = 1;")) {
+                "JOIN adlist ON adlist.id = gravity.adlist_id WHERE adlist.enabled = 1;",
+                &query_error)) {
             for (const auto& row : *rows) {
                 if (row.empty()) continue;
                 const std::size_t before = suffix_block_.size();
@@ -509,6 +518,9 @@ void BlockingEngine::load(const FtlConfig& config) {
                     !only_default_group(found->second))
                     rule_groups_[gravity_rule_key(suffix_block_.back())] = found->second;
             }
+        } else {
+            gravity_error = query_error.empty() ? "the gravity table could not be read"
+                                                : query_error;
         }
 
         std::unordered_map<std::string, std::vector<int>> assignments;
@@ -594,9 +606,23 @@ void BlockingEngine::load(const FtlConfig& config) {
         }
     }
 
-    std::cerr << "zanhole-FTL: loaded " << suffix_block_.size() << " blocked domains, "
-              << exact_block_.size() << " exact denials, " << regex_block_.size()
-              << " regex denials\n";
+    if (!gravity_error.empty()) {
+        std::cerr << "zanhole-FTL: cannot read the gravity database " << gravity << ": "
+                  << gravity_error << "\n";
+    }
+    const bool have_rules = !suffix_block_.empty() || !exact_block_.empty() ||
+                            !exact_allow_.empty() || !regex_block_.empty() ||
+                            !regex_allow_.empty();
+    // "loaded 0 blocked domains" is only the truth when there really are no
+    // rules. An unreadable database reports the error instead, so the cause is
+    // visible in the first lines of the log.
+    if (gravity_error.empty() || have_rules) {
+        std::cerr << "zanhole-FTL: loaded " << suffix_block_.size() << " blocked domains, "
+                  << exact_block_.size() << " exact denials, " << regex_block_.size()
+                  << " regex denials\n";
+    } else {
+        std::cerr << "zanhole-FTL: no blocking rules were loaded; lookups are not filtered\n";
+    }
 }
 
 BlockingEngine::Match BlockingEngine::check(const std::string& domain) const {

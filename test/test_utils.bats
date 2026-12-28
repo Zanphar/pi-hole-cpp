@@ -98,8 +98,8 @@ teardown() {
         create_zanhole_user
         funcOutput=\$(get_binary_name)
         echo 'development' > /etc/zanhole/ftlbranch
-        binary=\"zanhole-FTL\${funcOutput##*zanhole-FTL}\"
-        theRest=\"\${funcOutput%zanhole-FTL*}\"
+        binary=\"pihole-FTL\${funcOutput##*pihole-FTL}\"
+        theRest=\"\${funcOutput%pihole-FTL*}\"
         FTLdetect \"\${binary}\" \"\${theRest}\"
     "
     run bash -c "

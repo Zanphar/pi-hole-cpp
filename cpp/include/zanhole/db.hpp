@@ -37,7 +37,20 @@ class Db {
     // SQL literal / identifier helpers.
     static std::string quote(std::string_view value);
     static std::string ident(std::string_view value);
+    // The sqlite3 shell this port is configured to use: ZANHOLE_SQLITE, else
+    // the sqlite3.exe installed beside the binaries, else the zanhole-FTL
+    // wrapper, else a sqlite3 from PATH. Empty when none is found. Resolved on
+    // every call, so a value written after start-up is honoured.
+    static std::string sqlite_binary();
     static bool sqlite_available();
+    // argv for a sqlite3 session against `database`, with the FTL subcommand
+    // added when `binary` is the zanhole-FTL wrapper.
+    static std::vector<std::string> shell_command(const std::string& binary,
+                                                  const std::string& database);
+    // The command `zanhole -g -r recover` runs, so it uses the configured shell
+    // instead of one that happens to come first on PATH. Empty when none is
+    // found.
+    static std::vector<std::string> recover_command(const std::string& database);
 
   private:
     std::string path_;

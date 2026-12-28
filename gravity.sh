@@ -89,8 +89,10 @@ fix_owner_permissions() {
 
   # Ensure the containing directory is owned by zanhole:zanhole
   # so the zanhole user can write to it without requiring group-write
-  # permissions (which would change the directory mode unexpectedly)
-  chown zanhole:zanhole "$(dirname -- "${1}")"
+  # permissions (which would change the directory mode unexpectedly).
+  # A custom database path may be in a root-owned directory that is already
+  # writable, so do not fail when this ownership change is not permitted.
+  chown zanhole:zanhole "$(dirname -- "${1}")" 2>/dev/null || true
 }
 
 # Generate new SQLite3 file from schema template
@@ -473,12 +475,10 @@ gravity_DownloadBlocklists() {
   str="Creating new gravity databases"
   echo -ne "  ${INFO} ${str}..."
 
-  # Gravity copying SQL script
+  # Gravity copying SQL script: the template attaches the default database
+  # path, so point it at the database file in use (which may be a custom path)
   copyGravity="$(cat "${gravityDBcopy}")"
-  if [[ "${gravityDBfile}" != "${gravityDBfile_default}" ]]; then
-    # Replace default gravity script location by custom location
-    copyGravity="${copyGravity//"${gravityDBfile_default}"/"${gravityDBfile}"}"
-  fi
+  copyGravity="${copyGravity//"/etc/zanhole/gravity.db"/"${gravityDBfile}"}"
 
   output=$({ zanhole-FTL sqlite3 -ni "${gravityTEMPfile}" <<<"${copyGravity}"; } 2>&1)
   status="$?"

@@ -19,6 +19,7 @@
 #endif
 
 #include "../src/ftl_net.hpp"
+#include "../src/ftl_sqlite.hpp"
 #include "zanhole/config.hpp"
 #include "zanhole/core.hpp"
 #include "zanhole/dhcp.hpp"
@@ -44,6 +45,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <sstream>
 #include <thread>
 #include <vector>
 
@@ -266,6 +268,158 @@ void unset_env(const char* name) {
 #else
     unsetenv(name);
 #endif
+}
+
+void test_unreadable_gravity_database_is_reported() {
+    // A gravity.db that exists but cannot be read must be named in the log. The
+    // old line said "loaded 0 blocked domains", which read as a healthy but
+    // empty database and hid a damaged one while every lookup went unblocked.
+    if (!Db::sqlite_available()) return;
+
+    std::string dir = fsx::temp_file("zanhole-gravity-read-", ".dir");
+    fsx::remove_file(dir);
+    fsx::mkdir_p(dir, 0755);
+    const std::string database = dir + "/gravity.db";
+    check(fsx::write_file(database, "this is not a sqlite database\n"),
+          "test setup: a file that is not a database is written");
+    // cfg::gravity_db() falls back to <config dir>/gravity.db, so no settings
+    // file is needed to point the engine at it.
+    set_env("ZANHOLE_CONFIG_DIR", dir.c_str());
+
+    std::ostringstream captured;
+    std::streambuf* previous = std::cerr.rdbuf(captured.rdbuf());
+    BlockingEngine engine;
+    FtlConfig config;
+    engine.load(config);
+    std::cerr.rdbuf(previous);
+
+    const std::string output = captured.str();
+    check(contains(output, "cannot read the gravity database"),
+          "an unreadable gravity database is reported as an error");
+    check(contains(output, database), "the error names the database that could not be read");
+    check(!contains(output, "loaded 0 blocked domains"),
+          "an unreadable database does not log a healthy zero count");
+    check(contains(output, "lookups are not filtered"),
+          "the log says that nothing is being blocked");
+
+    unset_env("ZANHOLE_CONFIG_DIR");
+    fsx::remove_all(dir);
+}
+
+void test_gravity_repair_uses_configured_sqlite() {
+    // `zanhole -g -r recover` used to run whichever `zanhole-FTL` or `sqlite3`
+    // came first on PATH. A damaged sqlite3.exe there made every recovery fail
+    // while the working copy beside the binaries was never tried.
+    std::string dir = fsx::temp_file("zanhole-sqlite-", ".dir");
+    fsx::remove_file(dir);
+    fsx::mkdir_p(dir, 0755);
+#if defined(_WIN32)
+    const std::string shell = dir + "\\sqlite3.exe";
+#else
+    const std::string shell = dir + "/sqlite3";
+#endif
+    check(fsx::write_file(shell, "stub"), "test setup: a configured shell is written");
+    const std::string database = dir + "/gravity.db";
+
+    const std::string previous_sqlite = paths::env_or("ZANHOLE_SQLITE", "");
+    const std::string previous_bin = paths::env_or("ZANHOLE_BIN_DIR", "");
+
+    set_env("ZANHOLE_SQLITE", shell.c_str());
+    check(Db::sqlite_binary() == shell, "ZANHOLE_SQLITE selects the sqlite3 binary");
+    const auto command = Db::recover_command(database);
+    check(!command.empty(), "a recovery command is produced");
+    check(!command.empty() && command.front() == shell,
+          "the recovery runs the configured binary, not one from PATH");
+    check(!command.empty() && command.back() == ".recover",
+          "the recovery asks sqlite3 for .recover");
+
+#if defined(_WIN32)
+    // Without the override the shell installed beside the binaries wins, even
+    // when PATH holds a sqlite3 that would answer first.
+    unset_env("ZANHOLE_SQLITE");
+    set_env("ZANHOLE_BIN_DIR", dir.c_str());
+    check(Db::sqlite_binary() == shell,
+          "the sqlite3.exe beside the binaries is used before a PATH copy");
+    const auto installed = Db::recover_command(database);
+    check(!installed.empty() && installed.front() == shell,
+          "the repair uses that installed shell");
+#endif
+
+    const auto wrapped = Db::shell_command("zanhole-FTL", database);
+    check(wrapped.size() == 4 && wrapped[1] == "sqlite3",
+          "the FTL wrapper is still given the sqlite3 subcommand");
+
+    if (previous_sqlite.empty())
+        unset_env("ZANHOLE_SQLITE");
+    else
+        set_env("ZANHOLE_SQLITE", previous_sqlite.c_str());
+    if (previous_bin.empty())
+        unset_env("ZANHOLE_BIN_DIR");
+    else
+        set_env("ZANHOLE_BIN_DIR", previous_bin.c_str());
+    fsx::remove_all(dir);
+}
+
+void test_ftl_sqlite_lookup_order() {
+    // `zanhole-FTL sqlite3` used to ask PATH first, so a damaged sqlite3.exe
+    // there shadowed the working copy installed beside the binaries. The lookup
+    // now uses the same order as the shared Db code.
+    std::string root = fsx::temp_file("zanhole-ftl-sqlite-", ".dir");
+    fsx::remove_file(root);
+    fsx::mkdir_p(root, 0755);
+    const std::string installed_dir = root + "/bin";
+    const std::string path_dir = root + "/path";
+    fsx::mkdir_p(installed_dir, 0755);
+    fsx::mkdir_p(path_dir, 0755);
+#if defined(_WIN32)
+    const std::string name = "\\sqlite3.exe";
+    const char path_sep = ';';
+#else
+    const std::string name = "/sqlite3";
+    const char path_sep = ':';
+#endif
+    const std::string installed = installed_dir + name;
+    const std::string on_path = path_dir + name;
+    check(fsx::write_file(installed, "stub", 0755),
+          "test setup: the shell beside the binaries is written");
+    check(fsx::write_file(on_path, "stub", 0755), "test setup: the PATH shell is written");
+
+    const std::string previous_sqlite = paths::env_or("ZANHOLE_SQLITE", "");
+    const std::string previous_bin = paths::env_or("ZANHOLE_BIN_DIR", "");
+    const std::string previous_data = paths::env_or("ZANHOLE_DATA_DIR", "");
+    const std::string previous_install = paths::env_or("ZANHOLE_INSTALL_DIR", "");
+    const std::string previous_path = paths::env_or("PATH", "");
+
+    unset_env("ZANHOLE_SQLITE");
+    set_env("ZANHOLE_BIN_DIR", installed_dir.c_str());
+    set_env("ZANHOLE_DATA_DIR", root.c_str());
+    set_env("ZANHOLE_INSTALL_DIR", root.c_str());
+    set_env("PATH", (path_dir + path_sep + previous_path).c_str());
+    check(find_sqlite3() == installed,
+          "zanhole-FTL uses the sqlite3 beside the binaries before a PATH copy");
+
+    // The explicit override still wins over both copies.
+    set_env("ZANHOLE_SQLITE", on_path.c_str());
+    check(find_sqlite3() == on_path, "ZANHOLE_SQLITE still overrides the installed shell");
+
+    if (previous_sqlite.empty())
+        unset_env("ZANHOLE_SQLITE");
+    else
+        set_env("ZANHOLE_SQLITE", previous_sqlite.c_str());
+    if (previous_bin.empty())
+        unset_env("ZANHOLE_BIN_DIR");
+    else
+        set_env("ZANHOLE_BIN_DIR", previous_bin.c_str());
+    if (previous_data.empty())
+        unset_env("ZANHOLE_DATA_DIR");
+    else
+        set_env("ZANHOLE_DATA_DIR", previous_data.c_str());
+    if (previous_install.empty())
+        unset_env("ZANHOLE_INSTALL_DIR");
+    else
+        set_env("ZANHOLE_INSTALL_DIR", previous_install.c_str());
+    set_env("PATH", previous_path.c_str());
+    fsx::remove_all(root);
 }
 
 void test_web_admin_asset() {
@@ -5734,6 +5888,9 @@ int main(int argc, char** argv) {
 
     test_engine();
     test_query_search_reports_blocked_subdomain();
+    test_unreadable_gravity_database_is_reported();
+    test_gravity_repair_uses_configured_sqlite();
+    test_ftl_sqlite_lookup_order();
     test_question_and_response();
     test_web_admin_asset();
     test_network_counter_table();

@@ -70,7 +70,6 @@ FreshConfig g_fresh;
 std::string config_dir() { return paths::config_dir(); }
 std::string install_dir() { return paths::install_dir(); }
 std::string pi_hole_repo() { return paths::repo_dir(); }
-std::string pi_hole_v6_config() { return config_dir() + "/zanhole.toml"; }
 
 void print_info(const std::string& text) {
     std::cout << "  " << col::info() << " " << text;
@@ -122,7 +121,8 @@ std::string binary_version(const std::string& name) {
         return core_version();
     if (name == "zanhole-FTL.exe" || name == "zanhole-FTL") {
         const std::string exe =
-            paths::bin_dir() + (platform::is_windows() ? "\\zanhole-FTL.exe" : "/zanhole-FTL");
+            platform::is_windows() ? paths::bin_dir() + "\\zanhole-FTL.exe"
+                                   : std::string("/usr/bin/zanhole-FTL");
         Proc proc = run({exe, "version"});
         const std::string value = trim(proc.out);
         return proc.ok() && !value.empty() ? value : std::string();
@@ -509,8 +509,9 @@ std::vector<std::string> previous_installation_evidence() {
         }
         if (has_command("schtasks")) {
             for (const std::string base : {"Zan-hole Gravity", "Zan-hole Update",
-                                           "Zan-hole Flush", "Pi-hole Gravity",
-                                           "Pi-hole Update", "Pi-hole Flush"}) {
+                                           "Zan-hole Flush", "Zan-hole Boot Check",
+                                           "Pi-hole Gravity", "Pi-hole Update",
+                                           "Pi-hole Flush"}) {
                 const std::string task = paths::scheduled_task(base);
                 if (run({"schtasks", "/Query", "/TN", task}).ok())
                     evidence.push_back("scheduled task " + task);
@@ -533,7 +534,9 @@ std::string self_executable() { return platform::self_exe(); }
 std::string detected_distro() { return platform::os_description(); }
 
 bool is_fresh_install() {
-    return !fsx::exists(pi_hole_v6_config()) && !fsx::exists(config_dir() + "/setupVars.conf");
+    return !fsx::exists(config_dir() + "/pihole.toml") &&
+           !fsx::exists(config_dir() + "/zanhole.toml") &&
+           !fsx::exists(config_dir() + "/setupVars.conf");
 }
 
 namespace {
@@ -899,8 +902,14 @@ InstallationState inspect_installation() {
         }
     }
 
-    const std::string toml = config_dir() + (windows ? "\\zanhole.toml" : "/zanhole.toml");
+    const std::string toml = paths::config_file();
     if (!fsx::is_file(toml)) problems.push_back("missing configuration file " + toml);
+    if (!windows && paths::test_root().empty()) {
+        for (const char* link : {"/etc/pihole", "/var/log/pihole", "/run/pihole"}) {
+            if (!fsx::exists(link) && !fsx::is_symlink(link))
+                problems.push_back(std::string("missing FTL compatibility path ") + link);
+        }
+    }
 
     // Blocking lives in this one file, so an installation without a usable one
     // is a repair case even though FTL starts and answers without it.
@@ -1148,18 +1157,30 @@ bool install_dependencies() {
         }
         // The service runs as LocalSystem and cannot see the user's PATH, so
         // keep a copy of sqlite3 next to zanhole-FTL for gravity.db reads.
+        // A shell that does not run is worse than none: the copy is what the
+        // daemon and the gravity repair use, so it shadows every other shell.
+        // A copy is therefore only taken from a shell that answers, and a
+        // working copy is never replaced by a broken one from PATH.
         const std::string sqlite_target = paths::bin_dir() + "\\sqlite3.exe";
-        if (auto sqlite = fsx::which("sqlite3")) {
-            if (iequals(sqlite->string(), sqlite_target)) {
-                report_binary("sqlite3.exe", false);
-            } else if (!fsx::mkdir_p(paths::bin_dir(), 0755) ||
-                       !fsx::copy_file(sqlite->string(), sqlite_target)) {
+        auto shell_runs = [](const std::string& path) {
+            if (!fsx::is_file(path)) return false;
+            Proc probe = run({path, "--version"});
+            return probe.ok() && !trim(probe.out).empty();
+        };
+        auto sqlite = fsx::which("sqlite3");
+        const bool installed_runs = shell_runs(sqlite_target);
+        const bool path_runs = sqlite && shell_runs(sqlite->string());
+        if (installed_runs && (!path_runs || iequals(sqlite->string(), sqlite_target))) {
+            report_binary("sqlite3.exe", false);
+        } else if (path_runs && !iequals(sqlite->string(), sqlite_target)) {
+            if (!fsx::mkdir_p(paths::bin_dir(), 0755) ||
+                !fsx::copy_file(sqlite->string(), sqlite_target)) {
                 report_binary("sqlite3.exe", false, "copy failed");
             } else {
                 report_binary("sqlite3.exe", true);
             }
         } else if (fsx::is_file(sqlite_target)) {
-            report_binary("sqlite3.exe", false);
+            report_binary("sqlite3.exe", false, "the copy does not run");
         } else {
             report_binary("sqlite3.exe", false, "not found on PATH");
         }
@@ -1272,7 +1293,7 @@ std::string get_binary_name() {
     std::string binary;
     if (machine == "aarch64") {
         print_done("Detected AArch64 (64 Bit ARM) architecture");
-        binary = "zanhole-FTL-arm64";
+        binary = "pihole-FTL-arm64";
     } else if (starts_with(machine, "arm")) {
         std::string shell = fsx::which("sh").value_or("sh").string();
         Proc readelf = run({"readelf", "-A", shell});
@@ -1291,10 +1312,10 @@ std::string get_binary_name() {
         parse_ll(digits, revision);
         if (revision == 6) {
             print_done("Detected ARMv6 architecture");
-            binary = "zanhole-FTL-armv6";
+            binary = "pihole-FTL-armv6";
         } else if (revision >= 7) {
             print_done("Detected ARMv7 (or newer) architecture (" + cpu_arch + ")");
-            binary = "zanhole-FTL-armv7";
+            binary = "pihole-FTL-armv7";
         } else {
             print_fail("This processor architecture is not supported by Zan-hole (" + cpu_arch +
                        ")");
@@ -1305,14 +1326,14 @@ std::string get_binary_name() {
         std::string arch = trim(dpkg.out);
         if (arch == "i386") {
             print_done("Detected 32bit (i686) architecture");
-            binary = "zanhole-FTL-386";
+            binary = "pihole-FTL-386";
         } else {
             print_done("Detected x86_64 architecture");
-            binary = "zanhole-FTL-amd64";
+            binary = "pihole-FTL-amd64";
         }
     } else if (machine == "riscv64") {
         print_done("Detected riscv64 architecture");
-        binary = "zanhole-FTL-riscv64";
+        binary = "pihole-FTL-riscv64";
     } else {
         if (machine != "i686") {
             print_fail("Not able to detect architecture (unknown: " + machine +
@@ -1320,7 +1341,7 @@ std::string get_binary_name() {
         } else {
             print_done("Detected 32bit (i686) architecture");
         }
-        binary = "zanhole-FTL-386";
+        binary = "pihole-FTL-386";
     }
     return binary;
 }
@@ -1589,6 +1610,25 @@ bool ftl_detect(const std::string& binary, const std::string& preamble) {
     return false;
 }
 
+bool ensure_ftl_compat_paths() {
+    if (platform::is_windows()) return true;
+    const std::string run_zanhole = paths::run_dir() + "/zanhole";
+    if (!fsx::mkdir_p(config_dir(), 0755) || !fsx::mkdir_p(paths::log_dir(), 0755) ||
+        !fsx::mkdir_p(run_zanhole, 0755))
+        return false;
+    if (has_command("chown")) run({"chown", "zanhole:zanhole", run_zanhole});
+    const std::pair<std::string, std::string> links[] = {
+        {"/etc/pihole", config_dir()},
+        {"/var/log/pihole", paths::log_dir()},
+        {"/run/pihole", run_zanhole},
+    };
+    for (const auto& link : links) {
+        if (fsx::exists(link.first) || fsx::is_symlink(link.first)) continue;
+        if (!fsx::create_symlink(link.second, link.first)) return false;
+    }
+    return true;
+}
+
 bool create_zanhole_user() {
     if (platform::is_windows()) {
         print_info("Skipping user creation (not required on Windows)\n");
@@ -1602,6 +1642,10 @@ bool create_zanhole_user() {
 
     if (have_user && have_group) {
         print_done(str);
+        if (!ensure_ftl_compat_paths()) {
+            print_fail("Preparing FTL compatibility paths");
+            return false;
+        }
         return true;
     }
     if (!have_group) {
@@ -1624,6 +1668,10 @@ bool create_zanhole_user() {
         print_done("Creating user 'zanhole'");
     } else {
         run({"usermod", "-g", "zanhole", "zanhole"});
+    }
+    if (!ensure_ftl_compat_paths()) {
+        print_fail("Preparing FTL compatibility paths");
+        return false;
     }
     return true;
 }
@@ -1988,7 +2036,7 @@ std::string default_zanhole_toml() {
                "queryLogging = true\n"
                "port = 53\n\n"
                "[webserver]\n"
-               "port = 80\n\n"
+               "port = \"80\"\n\n"
                "[webserver.api]\n"
                "password = \"\"\n\n"
                "[webserver.paths]\n"
@@ -2161,17 +2209,29 @@ bool install_configs() {
         return true;
     }
 
-    fsx::mkdir_p(config_dir(), 0755);
-    fsx::mkdir_p(paths::log_dir(), 0755);
-    run({"chown", "-R", "zanhole:zanhole", config_dir()});
+    if (!ensure_ftl_compat_paths()) {
+        print_fail("Preparing FTL compatibility paths");
+        return false;
+    }
+
+    // The published pihole-FTL binary reads /etc/pihole/pihole.toml, which
+    // is /etc/zanhole/pihole.toml through the compatibility link. Keep a
+    // legacy zanhole.toml by moving it to the name FTL uses; FTL creates the
+    // default pihole.toml itself when the service starts, as the shell
+    // installer relies on.
+    const std::string pihole_toml = config_dir() + "/pihole.toml";
+    const std::string legacy_toml = config_dir() + "/zanhole.toml";
+    if (!fsx::exists(pihole_toml) && fsx::exists(legacy_toml)) {
+        if (!fsx::rename_path(legacy_toml, pihole_toml))
+            fsx::copy_file(legacy_toml, pihole_toml);
+    }
 
     std::string hosts_dir = config_dir() + "/hosts";
     fsx::mkdir_p(hosts_dir, 0755);
     std::string custom_list = hosts_dir + "/custom.list";
-    if (!fsx::is_readable(custom_list)) {
-        fsx::write_file(custom_list, "", 0660);
-        run({"chown", "zanhole:zanhole", custom_list});
-    }
+    if (!fsx::is_readable(custom_list)) fsx::write_file(custom_list, "", 0660);
+    run({"chown", "-R", "zanhole:zanhole", config_dir()});
+    if (fsx::exists(custom_list)) run({"chown", "zanhole:zanhole", custom_list});
 
     std::string templates = source_templates_dir();
     Proc init = run({"ps", "-p", "1", "-o", "comm="});

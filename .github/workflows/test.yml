@@ -40,6 +40,7 @@ jobs:
         uses: codespell-project/actions-codespell@8f01853be192eb0f849a5c7d721450e7a467c579 #v2.2
         with:
           ignore_words_file: .codespellignore
+          skip: './.git,./cpp/web/admin/vendor,./cpp/web/admin/package-lock.json'
 
       - name: Get editorconfig-checker
         uses: editorconfig-checker/action-editorconfig-checker@51f63319f592f97930c73d9c46184d20bd206393 #v3.0.0
@@ -148,9 +149,47 @@ jobs:
         shell: pwsh
         run: ./cpp/tests/verify_build_artifact.ps1
 
+      - name: Install sqlite3
+        shell: pwsh
+        run: |
+          # Chocolatey's shim re-launches the real tool relative to its own
+          # directory, so copying the shim into Zan-hole's bin breaks gravity.
+          # Put the real tools directory on PATH and let Get-Command find it.
+          $shim = 'C:\ProgramData\chocolatey\bin\sqlite3.exe'
+          $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          if (-not $sqlite -or $sqlite.Source -ieq $shim) {
+            $real = 'C:\ProgramData\chocolatey\lib\SQLite\tools\sqlite3.exe'
+            if (-not (Test-Path -LiteralPath $real)) {
+              choco install sqlite -y --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) {
+                throw "choco install sqlite failed with exit code $LASTEXITCODE"
+              }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' `
+                -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($found) { $real = $found.FullName }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              throw 'The real sqlite3.exe is not available after installation'
+            }
+            $dir = Split-Path -Parent $real
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$dir;$env:PATH"
+            if (Test-Path -LiteralPath $shim) {
+              Copy-Item -LiteralPath $real -Destination $shim -Force
+            }
+            $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          }
+          if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
+          & $sqlite.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'sqlite3.exe does not run' }
+
       # Unit tests first; the service test is invoked separately below so its
       # output can be captured and published.
       - name: Run C++ unit tests
+        shell: powershell
         run: ctest --test-dir cpp/build -C Release --output-on-failure -E windows_service
 
       # firewall_real runs above; a crash or force-kill could leave its
@@ -170,7 +209,7 @@ jobs:
       # would otherwise report the test as "Skipped" (exit code 77) while the
       # job still passed. The output is captured so the log survives failures.
       - name: Run elevated Windows service integration test
-        shell: pwsh
+        shell: powershell
         run: |
           $log = Join-Path $PWD 'windows-service-test.log'
           $ftl = Join-Path $PWD 'cpp/build/Release/zanhole-FTL.exe'
@@ -249,11 +288,48 @@ jobs:
         shell: pwsh
         run: ./cpp/tests/verify_build_artifact.ps1
 
+      - name: Install sqlite3
+        shell: pwsh
+        run: |
+          # Chocolatey's shim re-launches the real tool relative to its own
+          # directory, so copying the shim into Zan-hole's bin breaks gravity.
+          # Put the real tools directory on PATH and let Get-Command find it.
+          $shim = 'C:\ProgramData\chocolatey\bin\sqlite3.exe'
+          $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          if (-not $sqlite -or $sqlite.Source -ieq $shim) {
+            $real = 'C:\ProgramData\chocolatey\lib\SQLite\tools\sqlite3.exe'
+            if (-not (Test-Path -LiteralPath $real)) {
+              choco install sqlite -y --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) {
+                throw "choco install sqlite failed with exit code $LASTEXITCODE"
+              }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' `
+                -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($found) { $real = $found.FullName }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              throw 'The real sqlite3.exe is not available after installation'
+            }
+            $dir = Split-Path -Parent $real
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$dir;$env:PATH"
+            if (Test-Path -LiteralPath $shim) {
+              Copy-Item -LiteralPath $real -Destination $shim -Force
+            }
+            $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          }
+          if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
+          & $sqlite.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'sqlite3.exe does not run' }
+
       # The service and installer integration tests are covered by their own
       # jobs. CTest exits 0 when SKIP_RETURN_CODE is used, so the transcript is
       # checked as well: a skipped firewall_real must fail this job, not pass it.
       - name: Run the elevated Windows ctest suite
-        shell: pwsh
+        shell: powershell
         run: |
           $log = Join-Path $PWD 'windows-ctest-elevated.log'
           $output = & ctest --test-dir cpp/build -C Release `
@@ -264,7 +340,7 @@ jobs:
           if ($code -ne 0) {
             throw "The Windows ctest suite failed with exit code $code"
           }
-          if ($output -match 'Skipped') {
+          if ($output -match 'firewall_real[^\r\n]*Skipped') {
             throw 'firewall_real was skipped: the runner was not elevated'
           }
 
@@ -338,11 +414,48 @@ jobs:
         shell: pwsh
         run: ./cpp/tests/verify_build_artifact.ps1
 
+      - name: Install sqlite3
+        shell: pwsh
+        run: |
+          # Chocolatey's shim re-launches the real tool relative to its own
+          # directory, so copying the shim into Zan-hole's bin breaks gravity.
+          # Put the real tools directory on PATH and let Get-Command find it.
+          $shim = 'C:\ProgramData\chocolatey\bin\sqlite3.exe'
+          $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          if (-not $sqlite -or $sqlite.Source -ieq $shim) {
+            $real = 'C:\ProgramData\chocolatey\lib\SQLite\tools\sqlite3.exe'
+            if (-not (Test-Path -LiteralPath $real)) {
+              choco install sqlite -y --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) {
+                throw "choco install sqlite failed with exit code $LASTEXITCODE"
+              }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' `
+                -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($found) { $real = $found.FullName }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              throw 'The real sqlite3.exe is not available after installation'
+            }
+            $dir = Split-Path -Parent $real
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$dir;$env:PATH"
+            if (Test-Path -LiteralPath $shim) {
+              Copy-Item -LiteralPath $real -Destination $shim -Force
+            }
+            $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          }
+          if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
+          & $sqlite.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'sqlite3.exe does not run' }
+
       # The control panel also ships as a package of its own, so the packaging
       # script is run on every pull request and its output is exercised below.
       # It writes the main installer and the control panel package to dist/.
       - name: Package the installers
-        shell: pwsh
+        shell: powershell
         run: |
           $bin = Join-Path $PWD 'cpp/build/Release'
           $stub = Join-Path $bin 'zanhole-setup-stub.exe'
@@ -406,7 +519,7 @@ jobs:
       # does for a normal source install.  Gravity may be skipped when sqlite3
       # is unavailable; the deployment assertions do not depend on it.
       - name: Install Zan-hole
-        shell: pwsh
+        shell: powershell
         run: |
           $installer = Join-Path $PWD 'cpp/build/Release/zanhole.exe'
           if (-not (Test-Path -LiteralPath $installer)) {
@@ -445,7 +558,7 @@ jobs:
       # desktop session and is covered by the private-root test in the other
       # Windows job.
       - name: Exercise the packaged control panel installer
-        shell: pwsh
+        shell: powershell
         run: |
           $env:ZANHOLE_SETUP_QUIET = '1'
           $log = Join-Path $PWD 'control-panel-installer.log'
@@ -502,7 +615,7 @@ jobs:
           }
 
       - name: Uninstall Zan-hole
-        shell: pwsh
+        shell: powershell
         run: |
           $installer = Join-Path $PWD 'cpp/build/Release/zanhole.exe'
           & $installer uninstall --yes

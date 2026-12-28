@@ -634,6 +634,18 @@ bool chown_path(const fs::path& path, std::string_view user, std::string_view gr
 #endif
 }
 
+bool create_symlink(const fs::path& target, const fs::path& link) {
+#if defined(_WIN32)
+    (void)target;
+    (void)link;
+    return false;
+#else
+    std::error_code ec;
+    fs::create_symlink(target, link, ec);
+    return !ec;
+#endif
+}
+
 std::string expand_user(std::string_view path) {
     if (path.empty() || path[0] != '~') return std::string(path);
     std::string home;

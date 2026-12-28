@@ -121,8 +121,13 @@ getFTLPID() {
 #######################
 getFTLConfigValue(){
   # Pipe to cat to avoid zanhole-FTL assuming this is an interactive command
-  # returning colored output.
-  zanhole-FTL --config -q "${1}" | cat
+  # returning colored output. The published pihole-FTL binary reports paths
+  # under /etc/pihole and /var/log/pihole, so map them to Zan-hole's paths.
+  zanhole-FTL --config -q "${1}" | cat | sed \
+    -e 's|^/etc/pihole/|/etc/zanhole/|' \
+    -e 's|^/etc/pihole$|/etc/zanhole|' \
+    -e 's|^/var/log/pihole/|/var/log/zanhole/|' \
+    -e 's|^/var/log/pihole$|/var/log/zanhole|'
 }
 
 #######################
@@ -137,6 +142,12 @@ getFTLConfigValue(){
 setFTLConfigValue(){
     local err
     { zanhole-FTL --config "${1}" "${2}" >/dev/null; err="$?"; } || true
+
+    # FTL only lets root write pihole.toml; hand the file to zanhole so gravity
+    # and the other scripts can read it. -h avoids following a symlink.
+    if [ "${err}" -eq 0 ] && [ "$(id -u)" -eq 0 ]; then
+        chown -h zanhole:zanhole /etc/zanhole/pihole.toml 2>/dev/null || true
+    fi
 
     case $err in
     0) ;;
