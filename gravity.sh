@@ -89,8 +89,10 @@ fix_owner_permissions() {
 
   # Ensure the containing directory is owned by zanhole:zanhole
   # so the zanhole user can write to it without requiring group-write
-  # permissions (which would change the directory mode unexpectedly)
-  chown zanhole:zanhole "$(dirname -- "${1}")"
+  # permissions (which would change the directory mode unexpectedly).
+  # A custom database path may be in a root-owned directory that is already
+  # writable, so do not fail when this ownership change is not permitted.
+  chown zanhole:zanhole "$(dirname -- "${1}")" 2>/dev/null || true
 }
 
 # Generate new SQLite3 file from schema template

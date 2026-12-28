@@ -92,7 +92,7 @@ ZAN_HOLE_FILES=(list zanholeDebug zanholeLogFlush setupLCD update version gravit
 ZAN_HOLE_INSTALL_DIR="/opt/zanhole"
 ZAN_HOLE_CONFIG_DIR="/etc/zanhole"
 ZAN_HOLE_BIN_DIR="/usr/local/bin"
-ZAN_HOLE_V6_CONFIG="${ZAN_HOLE_CONFIG_DIR}/zanhole.toml"
+ZAN_HOLE_V6_CONFIG="${ZAN_HOLE_CONFIG_DIR}/pihole.toml"
 fresh_install=true
 
 adlistFile="/etc/zanhole/adlists.list"
@@ -627,7 +627,7 @@ mark_repos_safe() {
     # safe.directory list (safe.directory is only honoured from system/global
     # config, hence --system).
     #
-    # webInterfaceDir comes from zanhole.toml, which the zanhole user can edit, so
+    # webInterfaceDir comes from pihole.toml, which the zanhole user can edit, so
     # it must not be trusted as given. If it were, that user could point it at a
     # directory it controls, swap in a crafted repository and have root run git
     # in it later (e.g. during `zanhole -up`). So only trust a path that
@@ -1629,6 +1629,22 @@ runGravity() {
     { sudo -u zanhole bash /opt/zanhole/gravity.sh --force; }
 }
 
+# The published pihole-FTL binary has /etc/pihole, /var/log/pihole and
+# /run/pihole/FTL.sock compiled in. Link these to Zan-hole's paths so the
+# binary and the scripts use the same files.
+ensure_ftl_compat_paths() {
+    install -d -m 755 "${ZAN_HOLE_CONFIG_DIR}" /var/log/zanhole /run/zanhole
+    if [[ ! -e /etc/pihole && ! -L /etc/pihole ]]; then
+        ln -s "${ZAN_HOLE_CONFIG_DIR}" /etc/pihole
+    fi
+    if [[ ! -e /var/log/pihole && ! -L /var/log/pihole ]]; then
+        ln -s /var/log/zanhole /var/log/pihole
+    fi
+    if [[ ! -e /run/pihole && ! -L /run/pihole ]]; then
+        ln -s /run/zanhole /run/pihole
+    fi
+}
+
 # Check if the zanhole user exists and create if it does not
 create_zanhole_user() {
     local str="Checking for user 'zanhole'"
@@ -1695,6 +1711,8 @@ create_zanhole_user() {
             fi
         fi
     fi
+
+    ensure_ftl_compat_paths
 }
 
 # Install the logrotate script
@@ -2392,7 +2410,7 @@ disableLighttpd() {
 migrate_dnsmasq_configs() {
     # Previously, Zan-hole created a number of files in /etc/dnsmasq.d
     # During migration, their content is copied into the new single source of
-    # truth file /etc/zanhole/zanhole.toml and the old files are moved away to
+    # truth file /etc/zanhole/pihole.toml and the old files are moved away to
     # avoid conflicts with other services on this system
 
     # Exit early if this is already Zan-hole v6.0
@@ -2405,7 +2423,7 @@ migrate_dnsmasq_configs() {
     disableLighttpd
 
     # move_old_dnsmasq_ftl_configs() moved everything is in place,
-    # so we can create the new config file /etc/zanhole/zanhole.toml
+    # so we can create the new config file /etc/zanhole/pihole.toml
     # This file will be created with the default settings unless the user has
     # changed settings via setupVars.conf or the other dnsmasq files moved before
     # During migration, setupVars.conf is moved to /etc/zanhole/migration_backup_v6
@@ -2632,8 +2650,8 @@ main() {
     restart_service zanhole-FTL
 
     if [[ "${fresh_install}" == true ]]; then
-        # apply settings to zanhole.toml
-        # needs to be done after FTL service has been started, otherwise zanhole.toml does not exist
+        # apply settings to pihole.toml
+        # needs to be done after FTL service has been started, otherwise pihole.toml does not exist
         # set on fresh installations by setDNS() and setPrivacyLevel() and setLogging()
 
         # Upstreams may be needed in order to run gravity.sh.

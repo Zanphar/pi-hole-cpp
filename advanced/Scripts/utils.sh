@@ -121,8 +121,13 @@ getFTLPID() {
 #######################
 getFTLConfigValue(){
   # Pipe to cat to avoid zanhole-FTL assuming this is an interactive command
-  # returning colored output.
-  zanhole-FTL --config -q "${1}" | cat
+  # returning colored output. The published pihole-FTL binary reports paths
+  # under /etc/pihole and /var/log/pihole, so map them to Zan-hole's paths.
+  zanhole-FTL --config -q "${1}" | cat | sed \
+    -e 's|^/etc/pihole/|/etc/zanhole/|' \
+    -e 's|^/etc/pihole$|/etc/zanhole|' \
+    -e 's|^/var/log/pihole/|/var/log/zanhole/|' \
+    -e 's|^/var/log/pihole$|/var/log/zanhole|'
 }
 
 #######################

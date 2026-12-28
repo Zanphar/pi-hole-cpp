@@ -1,5 +1,14 @@
 #!/usr/bin/env sh
 
+# The published pihole-FTL binary has /etc/pihole, /var/log/pihole and
+# /run/pihole/FTL.sock compiled in. Link these to Zan-hole's paths so the
+# binary and the scripts use the same files.
+install -d -m 755 /etc/zanhole /var/log/zanhole
+install -d -m 755 -o zanhole -g zanhole /run/zanhole
+[ -e /etc/pihole ] || [ -L /etc/pihole ] || ln -s /etc/zanhole /etc/pihole
+[ -e /var/log/pihole ] || [ -L /var/log/pihole ] || ln -s /var/log/zanhole /var/log/pihole
+[ -e /run/pihole ] || [ -L /run/pihole ] || ln -s /run/zanhole /run/pihole
+
 # Ensure that permissions are set so that zanhole-FTL can edit all necessary files
 mkdir -p /var/log/zanhole
 chown -R zanhole:zanhole /etc/zanhole/ /var/log/zanhole/
@@ -42,3 +51,4 @@ su -s /bin/sh zanhole -c 'touch /etc/zanhole/versions /etc/zanhole/dhcp.leases &
 # Touch files to ensure they exist (create if non-existing, preserve if existing)
 # Hardcoded PID path — see GHSA-6w8x-p785-6pm4
 [ -f /run/zanhole-FTL.pid ] || install -D -m 644 -o zanhole -g zanhole /dev/null /run/zanhole-FTL.pid
+[ -e /run/pihole-FTL.pid ] || [ -L /run/pihole-FTL.pid ] || ln -s /run/zanhole-FTL.pid /run/pihole-FTL.pid
