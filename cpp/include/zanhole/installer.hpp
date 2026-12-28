@@ -27,6 +27,19 @@ bool detect_package_manager();
 bool build_dependency_package();
 bool install_dependencies();
 
+// Result of keeping a working sqlite3.exe copy beside the Windows binaries.
+enum class SqliteShellResult {
+    kept,                    // the existing copy runs and is kept
+    installed,               // a tested copy from PATH was installed
+    copy_failed,             // the file could not be copied or replaced
+    copy_does_not_run,       // the copy from PATH failed after copying
+    existing_does_not_run,   // no working copy exists, and the old copy fails
+    not_found,               // no sqlite3.exe was found on PATH
+};
+// Finds sqlite3 on PATH and copies it beside the binaries. The copy is tested
+// where it will run before it replaces a working copy.
+SqliteShellResult install_windows_sqlite_shell();
+
 bool is_repo(const std::string& directory);
 bool make_repo(const std::string& directory, const std::string& url);
 bool update_repo(const std::string& directory);

@@ -1159,30 +1159,26 @@ bool install_dependencies() {
         // keep a copy of sqlite3 next to zanhole-FTL for gravity.db reads.
         // A shell that does not run is worse than none: the copy is what the
         // daemon and the gravity repair use, so it shadows every other shell.
-        // A copy is therefore only taken from a shell that answers, and a
-        // working copy is never replaced by a broken one from PATH.
-        const std::string sqlite_target = paths::bin_dir() + "\\sqlite3.exe";
-        auto shell_runs = [](const std::string& path) {
-            if (!fsx::is_file(path)) return false;
-            Proc probe = run({path, "--version"});
-            return probe.ok() && !trim(probe.out).empty();
-        };
-        auto sqlite = fsx::which("sqlite3");
-        const bool installed_runs = shell_runs(sqlite_target);
-        const bool path_runs = sqlite && shell_runs(sqlite->string());
-        if (installed_runs && (!path_runs || iequals(sqlite->string(), sqlite_target))) {
-            report_binary("sqlite3.exe", false);
-        } else if (path_runs && !iequals(sqlite->string(), sqlite_target)) {
-            if (!fsx::mkdir_p(paths::bin_dir(), 0755) ||
-                !fsx::copy_file(sqlite->string(), sqlite_target)) {
-                report_binary("sqlite3.exe", false, "copy failed");
-            } else {
+        // The copy is tested before it replaces a working copy.
+        switch (install_windows_sqlite_shell()) {
+            case SqliteShellResult::kept:
+                report_binary("sqlite3.exe", false);
+                break;
+            case SqliteShellResult::installed:
                 report_binary("sqlite3.exe", true);
-            }
-        } else if (fsx::is_file(sqlite_target)) {
-            report_binary("sqlite3.exe", false, "the copy does not run");
-        } else {
-            report_binary("sqlite3.exe", false, "not found on PATH");
+                break;
+            case SqliteShellResult::copy_failed:
+                report_binary("sqlite3.exe", false, "copy failed");
+                break;
+            case SqliteShellResult::copy_does_not_run:
+                report_binary("sqlite3.exe", false, "the copied shell does not run");
+                break;
+            case SqliteShellResult::existing_does_not_run:
+                report_binary("sqlite3.exe", false, "the copy does not run");
+                break;
+            case SqliteShellResult::not_found:
+                report_binary("sqlite3.exe", false, "not found on PATH");
+                break;
         }
         refresh_process_path();
         return true;

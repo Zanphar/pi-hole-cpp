@@ -9,6 +9,7 @@
 #include "zanhole/ftl_log.hpp"
 #include "zanhole/gravity.hpp"
 #include "zanhole/image_swap.hpp"
+#include "zanhole/installer.hpp"
 #include "zanhole/json.hpp"
 #include "zanhole/net.hpp"
 #include "zanhole/service_state.hpp"
@@ -273,6 +274,74 @@ void test_time() {
     eq_str(fsx::format_utc(0, "%Y-%m-%d"), "1970-01-01", "format_utc epoch");
     check(!fsx::format_now("%Y").empty(), "format_now");
 }
+
+#if defined(_WIN32)
+void test_windows_sqlite_copy() {
+    namespace fs = std::filesystem;
+    const fs::path root =
+        fs::temp_directory_path() / ("zanhole-sqlite-copy-" + fsx::random_token(8));
+    const fs::path choco_bin = root / "choco" / "bin";
+    const fs::path choco_tools = root / "choco" / "lib" / "SQLite" / "tools";
+    const fs::path bin = root / "bin";
+    fsx::mkdir_p(choco_bin, 0755);
+    fsx::mkdir_p(choco_tools, 0755);
+    fsx::mkdir_p(bin, 0755);
+
+    const std::string shim = (choco_bin / "sqlite3.exe").string();
+    const std::string shim_tool = (choco_tools / "sqlite3.exe").string();
+    check(fsx::copy_file(ZANHOLE_FAKE_CHOCO_SHIM_EXE, shim),
+          "test setup: the Chocolatey-style shim is written");
+    check(fsx::write_file(shim_tool, "placeholder\n", 0644),
+          "test setup: the shim's relative tool exists");
+    Proc in_place = run({shim, "--version"});
+    check(in_place.ok() && contains(in_place.out, "choco-shim"),
+          "test setup: the shim runs where it sits");
+
+    const std::string previous_path = paths::env_or("PATH", "");
+    const std::string previous_bin = paths::env_or("ZANHOLE_BIN_DIR", "");
+    set_env("ZANHOLE_BIN_DIR", bin.string().c_str());
+    set_env("PATH", choco_bin.string().c_str());
+
+    const std::string target = (bin / "sqlite3.exe").string();
+    const std::string staging = target + ".new.exe";
+    check(install::install_windows_sqlite_shell() ==
+              install::SqliteShellResult::copy_does_not_run,
+          "a shim that fails after copying is not installed");
+    check(!fsx::is_file(target), "no broken sqlite3.exe is left in the bin directory");
+    check(!fsx::is_file(staging), "the failed staging copy is removed");
+
+    check(fsx::copy_file(ZANHOLE_FAKE_SQLITE_EXE, target),
+          "test setup: a working sqlite3.exe is installed");
+    check(install::install_windows_sqlite_shell() == install::SqliteShellResult::kept,
+          "a shim that fails after copying does not replace a working copy");
+    Proc kept = run({target, "--version"});
+    check(kept.ok() && contains(kept.out, "working"),
+          "the working sqlite3.exe still runs after the failed copy");
+
+    fsx::remove_file(target);
+    const fs::path good_dir = root / "good";
+    fsx::mkdir_p(good_dir, 0755);
+    const std::string good_shell = (good_dir / "sqlite3.exe").string();
+    check(fsx::copy_file(ZANHOLE_FAKE_SQLITE_EXE, good_shell),
+          "test setup: a working PATH copy is written");
+    set_env("PATH", good_dir.string().c_str());
+    check(install::install_windows_sqlite_shell() == install::SqliteShellResult::installed,
+          "a PATH copy that still runs after copying is installed");
+    Proc installed = run({target, "--version"});
+    check(installed.ok() && contains(installed.out, "working"),
+          "the installed sqlite3.exe runs");
+
+    if (previous_path.empty())
+        unset_env("PATH");
+    else
+        set_env("PATH", previous_path.c_str());
+    if (previous_bin.empty())
+        unset_env("ZANHOLE_BIN_DIR");
+    else
+        set_env("ZANHOLE_BIN_DIR", previous_bin.c_str());
+    fsx::remove_all(root);
+}
+#endif
 
 void test_gravity_tmp() {
     std::filesystem::path dir = std::filesystem::temp_directory_path() /
@@ -828,6 +897,9 @@ int main() {
     test_service_state();
     test_image_swap();
     test_ftl_log();
+#if defined(_WIN32)
+    test_windows_sqlite_copy();
+#endif
 
     if (failures == 0) {
         std::cout << "All core tests passed\n";

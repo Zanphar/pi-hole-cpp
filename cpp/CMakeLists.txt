@@ -171,6 +171,7 @@ add_library(zanhole_core STATIC
   src/image_swap.cpp
   src/ftl_log.cpp
   src/gravity_parse.cpp
+  src/sqlite_install.cpp
   src/platform.cpp
   src/dns_monitor.cpp
   src/dns.cpp
@@ -251,6 +252,17 @@ enable_testing()
 add_executable(zanhole_tests tests/test_core.cpp)
 target_link_libraries(zanhole_tests PRIVATE zanhole_core)
 add_test(NAME core COMMAND zanhole_tests)
+if(WIN32)
+  # Fake sqlite3 binaries for the Windows installer copy test. The second one
+  # behaves like a Chocolatey shim and fails when copied away from its folder.
+  add_executable(fake_sqlite tests/fake_sqlite.cpp)
+  add_executable(fake_choco_shim tests/fake_sqlite.cpp)
+  target_compile_definitions(fake_choco_shim PRIVATE ZANHOLE_FAKE_CHOCO_SHIM=1)
+  target_compile_definitions(zanhole_tests PRIVATE
+    ZANHOLE_FAKE_SQLITE_EXE="$<TARGET_FILE:fake_sqlite>"
+    ZANHOLE_FAKE_CHOCO_SHIM_EXE="$<TARGET_FILE:fake_choco_shim>")
+  add_dependencies(zanhole_tests fake_sqlite fake_choco_shim)
+endif()
 
 # C++ FTL substitute: filtering DNS server and compatible local API.
 add_library(zanhole_ftl_core STATIC
