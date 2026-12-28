@@ -152,24 +152,32 @@ jobs:
       - name: Install sqlite3
         shell: pwsh
         run: |
+          # Chocolatey's shim re-launches the real tool relative to its own
+          # directory, so copying the shim into Zan-hole's bin breaks gravity.
+          # Put the real tools directory on PATH and let Get-Command find it.
+          $shim = 'C:\ProgramData\chocolatey\bin\sqlite3.exe'
           $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-          if (-not $sqlite) {
-            choco install sqlite -y --no-progress --limit-output
-            if ($LASTEXITCODE -ne 0) {
-              throw "choco install sqlite failed with exit code $LASTEXITCODE"
+          if (-not $sqlite -or $sqlite.Source -ieq $shim) {
+            $real = 'C:\ProgramData\chocolatey\lib\SQLite\tools\sqlite3.exe'
+            if (-not (Test-Path -LiteralPath $real)) {
+              choco install sqlite -y --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) {
+                throw "choco install sqlite failed with exit code $LASTEXITCODE"
+              }
             }
+            if (-not (Test-Path -LiteralPath $real)) {
+              $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' `
+                -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($found) { $real = $found.FullName }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              throw 'The real sqlite3.exe is not available after installation'
+            }
+            $dir = Split-Path -Parent $real
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$dir;$env:PATH"
             $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-          }
-          if (-not $sqlite) {
-            $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey' `
-              -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
-              Select-Object -First 1
-            if ($found) {
-              $dir = Split-Path -Parent $found.FullName
-              $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-              $env:PATH = "$dir;$env:PATH"
-              $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-            }
           }
           if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
           & $sqlite.Source --version
@@ -280,24 +288,32 @@ jobs:
       - name: Install sqlite3
         shell: pwsh
         run: |
+          # Chocolatey's shim re-launches the real tool relative to its own
+          # directory, so copying the shim into Zan-hole's bin breaks gravity.
+          # Put the real tools directory on PATH and let Get-Command find it.
+          $shim = 'C:\ProgramData\chocolatey\bin\sqlite3.exe'
           $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-          if (-not $sqlite) {
-            choco install sqlite -y --no-progress --limit-output
-            if ($LASTEXITCODE -ne 0) {
-              throw "choco install sqlite failed with exit code $LASTEXITCODE"
+          if (-not $sqlite -or $sqlite.Source -ieq $shim) {
+            $real = 'C:\ProgramData\chocolatey\lib\SQLite\tools\sqlite3.exe'
+            if (-not (Test-Path -LiteralPath $real)) {
+              choco install sqlite -y --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) {
+                throw "choco install sqlite failed with exit code $LASTEXITCODE"
+              }
             }
+            if (-not (Test-Path -LiteralPath $real)) {
+              $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' `
+                -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($found) { $real = $found.FullName }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              throw 'The real sqlite3.exe is not available after installation'
+            }
+            $dir = Split-Path -Parent $real
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$dir;$env:PATH"
             $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-          }
-          if (-not $sqlite) {
-            $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey' `
-              -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
-              Select-Object -First 1
-            if ($found) {
-              $dir = Split-Path -Parent $found.FullName
-              $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-              $env:PATH = "$dir;$env:PATH"
-              $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-            }
           }
           if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
           & $sqlite.Source --version
@@ -395,24 +411,32 @@ jobs:
       - name: Install sqlite3
         shell: pwsh
         run: |
+          # Chocolatey's shim re-launches the real tool relative to its own
+          # directory, so copying the shim into Zan-hole's bin breaks gravity.
+          # Put the real tools directory on PATH and let Get-Command find it.
+          $shim = 'C:\ProgramData\chocolatey\bin\sqlite3.exe'
           $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-          if (-not $sqlite) {
-            choco install sqlite -y --no-progress --limit-output
-            if ($LASTEXITCODE -ne 0) {
-              throw "choco install sqlite failed with exit code $LASTEXITCODE"
+          if (-not $sqlite -or $sqlite.Source -ieq $shim) {
+            $real = 'C:\ProgramData\chocolatey\lib\SQLite\tools\sqlite3.exe'
+            if (-not (Test-Path -LiteralPath $real)) {
+              choco install sqlite -y --no-progress --limit-output
+              if ($LASTEXITCODE -ne 0) {
+                throw "choco install sqlite failed with exit code $LASTEXITCODE"
+              }
             }
+            if (-not (Test-Path -LiteralPath $real)) {
+              $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey\lib' `
+                -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($found) { $real = $found.FullName }
+            }
+            if (-not (Test-Path -LiteralPath $real)) {
+              throw 'The real sqlite3.exe is not available after installation'
+            }
+            $dir = Split-Path -Parent $real
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$dir;$env:PATH"
             $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-          }
-          if (-not $sqlite) {
-            $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey' `
-              -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
-              Select-Object -First 1
-            if ($found) {
-              $dir = Split-Path -Parent $found.FullName
-              $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-              $env:PATH = "$dir;$env:PATH"
-              $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
-            }
           }
           if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
           & $sqlite.Source --version
