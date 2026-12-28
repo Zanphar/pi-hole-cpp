@@ -177,6 +177,9 @@ jobs:
             $dir = Split-Path -Parent $real
             $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             $env:PATH = "$dir;$env:PATH"
+            if (Test-Path -LiteralPath $shim) {
+              Copy-Item -LiteralPath $real -Destination $shim -Force
+            }
             $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
           }
           if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
@@ -313,6 +316,9 @@ jobs:
             $dir = Split-Path -Parent $real
             $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             $env:PATH = "$dir;$env:PATH"
+            if (Test-Path -LiteralPath $shim) {
+              Copy-Item -LiteralPath $real -Destination $shim -Force
+            }
             $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
           }
           if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
@@ -436,6 +442,9 @@ jobs:
             $dir = Split-Path -Parent $real
             $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             $env:PATH = "$dir;$env:PATH"
+            if (Test-Path -LiteralPath $shim) {
+              Copy-Item -LiteralPath $real -Destination $shim -Force
+            }
             $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
           }
           if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
