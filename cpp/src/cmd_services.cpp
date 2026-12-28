@@ -44,11 +44,34 @@ void chown_tree(const fs::path& root) {
     }
 }
 
+#if !defined(_WIN32)
+// Opens the path itself without following a symlink, checks its type, and
+// changes the mode on the open file descriptor. A link swapped in after the
+// directory scan cannot redirect root's chmod to another file.
+bool chmod_no_follow(const fs::path& path, unsigned mode, bool directory) {
+    int flags = O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK;
+#ifdef O_DIRECTORY
+    if (directory) flags |= O_DIRECTORY;
+#endif
+    const int fd = ::open(path.c_str(), flags);
+    if (fd < 0) return false;
+    struct stat st {};
+    bool ok = false;
+    if (::fstat(fd, &st) == 0 && (directory ? S_ISDIR(st.st_mode) : S_ISREG(st.st_mode)))
+        ok = ::fchmod(fd, static_cast<mode_t>(mode)) == 0;
+    ::close(fd);
+    return ok;
+}
+#endif
+
 // Directory 0755, regular files 0640, private keys 0600. Symbolic links are
 // skipped and never followed.
 void chmod_tree(const fs::path& root) {
-    if (platform::is_windows() || !fsx::is_dir(root)) return;
-    fsx::chmod_path(root, 0755);
+#if defined(_WIN32)
+    (void)root;
+#else
+    if (!fsx::is_dir(root)) return;
+    chmod_no_follow(root, 0755, true);
 
     std::error_code ec;
     fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec);
@@ -59,13 +82,14 @@ void chmod_tree(const fs::path& root) {
             continue;
         }
         if (it->is_directory(ec)) {
-            fsx::chmod_path(it->path(), 0755);
+            chmod_no_follow(it->path(), 0755, true);
             continue;
         }
         std::string name = it->path().filename().string();
         bool private_key = ends_with(name, ".pem") || ends_with(name, ".crt");
-        fsx::chmod_path(it->path(), private_key ? 0600 : 0640);
+        chmod_no_follow(it->path(), private_key ? 0600 : 0640, false);
     }
+#endif
 }
 
 void ensure_owned_file(const fs::path& path, unsigned mode) {
