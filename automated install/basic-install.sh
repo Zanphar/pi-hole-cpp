@@ -93,6 +93,7 @@ ZAN_HOLE_INSTALL_DIR="/opt/zanhole"
 ZAN_HOLE_CONFIG_DIR="/etc/zanhole"
 ZAN_HOLE_BIN_DIR="/usr/local/bin"
 ZAN_HOLE_V6_CONFIG="${ZAN_HOLE_CONFIG_DIR}/pihole.toml"
+ZAN_HOLE_LEGACY_CONFIG="${ZAN_HOLE_CONFIG_DIR}/zanhole.toml"
 fresh_install=true
 
 adlistFile="/etc/zanhole/adlists.list"
@@ -313,9 +314,19 @@ check_connectivity() {
 
 check_fresh_install() {
     # in case of an update (can be a v5 -> v6 or v6 -> v6 update) or repair
-    if [[ -f "${ZAN_HOLE_V6_CONFIG}" ]] || [[ -f "/etc/zanhole/setupVars.conf" ]]; then
+    if [[ -f "${ZAN_HOLE_V6_CONFIG}" ]] || [[ -f "${ZAN_HOLE_LEGACY_CONFIG}" ]] ||
+        [[ -f "${ZAN_HOLE_CONFIG_DIR}/setupVars.conf" ]]; then
         fresh_install=false
     fi
+}
+
+# Earlier v6 installs used zanhole.toml. Move it to the name the published
+# pihole-FTL binary reads when pihole.toml does not exist yet.
+migrate_legacy_ftl_config() {
+    if [[ ! -f "${ZAN_HOLE_LEGACY_CONFIG}" || -e "${ZAN_HOLE_V6_CONFIG}" ]]; then
+        return 0
+    fi
+    mv -f "${ZAN_HOLE_LEGACY_CONFIG}" "${ZAN_HOLE_V6_CONFIG}"
 }
 
 # Compatibility
@@ -1335,6 +1346,12 @@ installConfigs() {
 
     # Ensure that permissions are correctly set
     chown -R zanhole:zanhole /etc/zanhole
+
+    # Keep the settings of an earlier v6 install that still used zanhole.toml
+    if ! migrate_legacy_ftl_config; then
+        printf "  %b Error: Unable to migrate configuration file %s\\n" "${COL_RED}" "${ZAN_HOLE_LEGACY_CONFIG}"
+        return 1
+    fi
 
     # Install empty custom.list file if it does not exist
     if [[ ! -r "${ZAN_HOLE_CONFIG_DIR}/hosts/custom.list" ]]; then

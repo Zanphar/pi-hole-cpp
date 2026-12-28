@@ -97,6 +97,62 @@ INFO="[i]"
     assert_success
 }
 
+@test "installer treats a legacy zanhole.toml as an existing installation" {
+    local config_dir="${BATS_TEST_TMPDIR}/etc"
+    mkdir -p "${config_dir}"
+    printf '[dns]\nupstreams = ["1.1.1.1"]\n' > "${config_dir}/zanhole.toml"
+
+    run bash -c "
+        source /opt/zanhole/basic-install.sh
+        ZAN_HOLE_CONFIG_DIR='${config_dir}'
+        ZAN_HOLE_V6_CONFIG=\"\${ZAN_HOLE_CONFIG_DIR}/pihole.toml\"
+        ZAN_HOLE_LEGACY_CONFIG=\"\${ZAN_HOLE_CONFIG_DIR}/zanhole.toml\"
+        check_fresh_install
+        printf '%s\n' \"\${fresh_install}\"
+    "
+    assert_success
+    assert_output "false"
+}
+
+@test "installer migrates zanhole.toml to pihole.toml on upgrade" {
+    local config_dir="${BATS_TEST_TMPDIR}/etc"
+    mkdir -p "${config_dir}"
+    printf '[dns]\nupstreams = ["1.1.1.1"]\n' > "${config_dir}/zanhole.toml"
+
+    run bash -c "
+        source /opt/zanhole/basic-install.sh
+        ZAN_HOLE_CONFIG_DIR='${config_dir}'
+        ZAN_HOLE_V6_CONFIG=\"\${ZAN_HOLE_CONFIG_DIR}/pihole.toml\"
+        ZAN_HOLE_LEGACY_CONFIG=\"\${ZAN_HOLE_CONFIG_DIR}/zanhole.toml\"
+        migrate_legacy_ftl_config
+    "
+    assert_success
+    run test -e "${config_dir}/zanhole.toml"
+    assert_failure
+    run grep -F 'upstreams = ["1.1.1.1"]' "${config_dir}/pihole.toml"
+    assert_success
+}
+
+@test "installer keeps pihole.toml when legacy zanhole.toml also exists" {
+    local config_dir="${BATS_TEST_TMPDIR}/etc"
+    mkdir -p "${config_dir}"
+    printf '[dns]\nupstreams = ["9.9.9.9"]\n' > "${config_dir}/zanhole.toml"
+    printf '[dns]\nupstreams = ["1.1.1.1"]\n' > "${config_dir}/pihole.toml"
+
+    run bash -c "
+        source /opt/zanhole/basic-install.sh
+        ZAN_HOLE_CONFIG_DIR='${config_dir}'
+        ZAN_HOLE_V6_CONFIG=\"\${ZAN_HOLE_CONFIG_DIR}/pihole.toml\"
+        ZAN_HOLE_LEGACY_CONFIG=\"\${ZAN_HOLE_CONFIG_DIR}/zanhole.toml\"
+        migrate_legacy_ftl_config
+    "
+    assert_success
+    run test -f "${config_dir}/zanhole.toml"
+    assert_success
+    run grep -F 'upstreams = ["1.1.1.1"]' "${config_dir}/pihole.toml"
+    assert_success
+}
+
 @test "installLogrotate replaces the raw PID kill in an existing logrotate file" {
     mkdir -p /etc/logrotate.d
     printf '%s\n' '/var/log/zanhole/zanhole.log {' '    postrotate' \
