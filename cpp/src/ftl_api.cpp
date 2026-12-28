@@ -7597,7 +7597,7 @@ struct ApiServer::Impl {
         if (method == "GET") {
             std::vector<std::string> files;
             for (const std::string& path :
-                 {paths::config_dir() + "/zanhole.toml", cfg::gravity_db(), dhcp_lease_file()}) {
+                 {paths::config_file(), cfg::gravity_db(), dhcp_lease_file()}) {
                 if (fsx::is_file(path)) files.push_back(path);
             }
             if (files.empty()) {
@@ -7663,10 +7663,15 @@ struct ApiServer::Impl {
              !error && it != std::filesystem::recursive_directory_iterator(); ++it) {
             if (!it->is_regular_file()) continue;
             const std::string name = it->path().filename().string();
-            if (name != "zanhole.toml" && name != "gravity.db" && name != "dhcp.leases")
+            if (name != "pihole.toml" && name != "zanhole.toml" && name != "gravity.db" &&
+                name != "dhcp.leases")
                 continue;
             fsx::mkdir_p(paths::config_dir(), 0755);
-            if (fsx::copy_file(it->path(), paths::config_dir() + "/" + name)) {
+            const std::string target =
+                (name == "pihole.toml" || name == "zanhole.toml")
+                    ? paths::config_file()
+                    : paths::config_dir() + "/" + name;
+            if (fsx::copy_file(it->path(), target)) {
                 imported.push_back(name);
             }
         }

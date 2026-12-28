@@ -124,6 +124,16 @@ std::string pid_file() {
                                               "zanhole-FTL.pid");
 }
 
+std::string config_file() {
+    const std::string sep = platform::is_windows() ? "\\" : "/";
+    if (platform::is_windows()) return config_dir() + sep + "zanhole.toml";
+    const std::string pihole = config_dir() + sep + "pihole.toml";
+    if (fsx::exists(pihole)) return pihole;
+    const std::string legacy = config_dir() + sep + "zanhole.toml";
+    if (fsx::exists(legacy)) return legacy;
+    return pihole;
+}
+
 }  // namespace paths
 
 namespace cfg {
@@ -238,7 +248,7 @@ class TomlConfig {
 };
 
 std::optional<std::string> toml_value(std::string_view key) {
-    TomlConfig config = TomlConfig::load(paths::config_dir() + "/zanhole.toml");
+    TomlConfig config = TomlConfig::load(paths::config_file());
     return config.get(key);
 }
 
@@ -345,6 +355,18 @@ namespace {
 // process must always answer from the file instead of launching a copy.
 bool ftl_process() { return std::getenv("ZANHOLE_FTL_INTERNAL") != nullptr; }
 
+// The published pihole-FTL reports its compiled-in paths. Map them to the
+// paths Zan-hole uses, just as the shell helpers do.
+std::string map_ftl_path(std::string value) {
+    const std::string etc = "/etc/pihole";
+    if (value == etc) return paths::config_dir();
+    if (starts_with(value, etc + "/")) return paths::config_dir() + value.substr(etc.size());
+    const std::string log = "/var/log/pihole";
+    if (value == log) return paths::log_dir();
+    if (starts_with(value, log + "/")) return paths::log_dir() + value.substr(log.size());
+    return value;
+}
+
 }  // namespace
 
 std::string get(std::string_view key, std::string_view fallback) {
@@ -352,7 +374,7 @@ std::string get(std::string_view key, std::string_view fallback) {
     if (!ftl_process() && has_command(paths::ftl_binary())) {
         Proc proc = run({paths::ftl_binary(), "--config", "-q", key_string});
         if (proc.ok()) {
-            std::string value = rtrim(proc.out);
+            std::string value = map_ftl_path(rtrim(proc.out));
             if (!unset_value(value)) return value;
         }
     }
@@ -366,12 +388,18 @@ int set(std::string_view key, std::string_view value) {
     if (has_command(paths::ftl_binary())) {
         Proc proc = run({paths::ftl_binary(), "--config", std::string(key), std::string(value)});
         if (proc.status == 5) return 5;  // set through an environment variable
-        if (proc.ok()) return 0;
+        if (proc.ok()) {
+            // The CLI writes as root, but the service runs as zanhole. Hand
+            // the file back so the unprivileged service can still save it.
+            if (!platform::is_windows() && is_root())
+                fsx::chown_path(paths::config_file(), "zanhole", "zanhole");
+            return 0;
+        }
     }
 
-    // Without a running FTL (always the case on Windows), edit zanhole.toml.
+    // Without a running FTL (always the case on Windows), edit the TOML file.
     std::string error;
-    if (toml_set(paths::config_dir() + "/zanhole.toml", key, value, &error)) {
+    if (toml_set(paths::config_file(), key, value, &error)) {
         request_reload();
         return 0;
     }
@@ -412,7 +440,7 @@ void request_reload() {
 
 int file_set(std::string_view key, std::string_view value) {
     std::string error;
-    if (toml_set(paths::config_dir() + "/zanhole.toml", key, value, &error)) {
+    if (toml_set(paths::config_file(), key, value, &error)) {
         request_reload();
         return 0;
     }

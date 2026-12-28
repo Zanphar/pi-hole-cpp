@@ -227,6 +227,27 @@ void test_toml_fallback() {
     fsx::remove_all(dir);
 }
 
+void test_config_file() {
+    std::filesystem::path dir = std::filesystem::temp_directory_path() /
+                                ("zanhole-config-file-" + fsx::random_token(8));
+    fsx::mkdir_p(dir, 0755);
+    set_env("ZANHOLE_CONFIG_DIR", dir.string().c_str());
+#if defined(_WIN32)
+    check(ends_with(paths::config_file(), "zanhole.toml"), "Windows uses zanhole.toml");
+#else
+    check(ends_with(paths::config_file(), "/pihole.toml"),
+          "POSIX defaults to pihole.toml");
+    fsx::write_file(dir / "zanhole.toml", "[dns]\n", 0600);
+    check(ends_with(paths::config_file(), "/zanhole.toml"),
+          "POSIX accepts a legacy zanhole.toml");
+    fsx::write_file(dir / "pihole.toml", "[dns]\n", 0600);
+    check(ends_with(paths::config_file(), "/pihole.toml"),
+          "pihole.toml wins when both exist");
+#endif
+    unset_env("ZANHOLE_CONFIG_DIR");
+    fsx::remove_all(dir);
+}
+
 void test_web_url() {
     eq_str(cfg::web_local_url("80", "/admin/"), "http://localhost/admin/",
            "web url default port");
@@ -795,6 +816,7 @@ int main() {
     test_domains();
     test_versions();
     test_toml_fallback();
+    test_config_file();
     test_web_url();
     test_gravity_tmp();
     test_null_config_paths();

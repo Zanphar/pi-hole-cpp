@@ -6,6 +6,7 @@
 #include "zanhole/commands.hpp"
 #include "zanhole/config.hpp"
 #include "zanhole/core.hpp"
+#include "zanhole/installer.hpp"
 #include "zanhole/platform.hpp"
 
 #include <filesystem>
@@ -69,7 +70,7 @@ void ensure_owned_file(const fs::path& path, unsigned mode) {
 
 int cmd_prestart() {
     const std::string log_dir = paths::log_dir();
-    fsx::mkdir_p(log_dir, 0755);
+    if (!install::ensure_ftl_compat_paths()) return 1;
 
     for (const auto& dir : {std::string(paths::config_dir()), log_dir}) {
         chown_tree(dir);
@@ -79,12 +80,16 @@ int cmd_prestart() {
     ensure_owned_file(paths::config_dir() + "/versions", 0644);
     ensure_owned_file(paths::config_dir() + "/dhcp.leases", 0644);
     ensure_owned_file(paths::pid_file(), 0644);
+    const std::string pid_link = "/run/pihole-FTL.pid";
+    if (!fsx::exists(pid_link) && !fsx::is_symlink(pid_link))
+        fsx::create_symlink(paths::pid_file(), pid_link);
     return 0;
 }
 
 int cmd_poststop() {
     fsx::remove_file(paths::run_dir() + "/zanhole/FTL.sock");
     fsx::remove_file(paths::pid_file());
+    fsx::remove_file("/run/pihole-FTL.pid");
     if (fsx::is_dir("/dev/shm")) {
         for (const auto& entry : fsx::list_dir("/dev/shm")) {
             if (starts_with(entry.filename().string(), "FTL-")) fsx::remove_file(entry);

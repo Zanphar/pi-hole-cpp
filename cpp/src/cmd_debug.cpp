@@ -390,9 +390,9 @@ class DebugReport {
 
     void write_ftl_config() {
         write("\n*** [ DIAGNOSING ]: Zan-hole configuration\n");
-        std::string toml = paths::config_dir() + "/zanhole.toml";
+        std::string toml = paths::config_file();
         if (auto content = fsx::read_file(toml)) write(redact(tail_text(*content, 400)));
-        else write("    zanhole.toml not found\n");
+        else write("    " + std::filesystem::path(toml).filename().string() + " not found\n");
     }
 
     void write_files() {

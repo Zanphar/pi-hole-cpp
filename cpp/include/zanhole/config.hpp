@@ -28,6 +28,10 @@ std::string versions_file();  // <config_dir>/versions
 std::string zanhole_binary();  // zanhole or zanhole.exe
 std::string ftl_binary();     // zanhole-FTL
 std::string pid_file();       // <run_dir>/zanhole-FTL.pid
+// The active FTL configuration file: zanhole.toml on Windows and
+// pihole.toml on POSIX (the name the published pihole-FTL binary uses).
+// A legacy zanhole.toml is still accepted on POSIX when pihole.toml is absent.
+std::string config_file();
 std::string test_root();      // optional prefix used by tests
 
 // Names of the machine-wide objects the installer manages.  The environment
@@ -39,12 +43,12 @@ std::string scheduled_task(std::string_view base);  // base + ZANHOLE_TASK_SUFFI
 }  // namespace paths
 
 namespace cfg {
-// Reads a value through `zanhole-FTL --config`, falling back to zanhole.toml.
+// Reads a value through `zanhole-FTL --config`, falling back to the TOML file.
 std::string get(std::string_view key, std::string_view fallback = "");
 // Returns FTL's exit code: 0 success, 5 set via environment, other failure.
 int set(std::string_view key, std::string_view value);
 
-// Direct zanhole.toml access, used by zanhole-FTL's --config mode so it never
+// Direct TOML access, used by zanhole-FTL's --config mode so it never
 // re-executes itself.
 std::string file_get(std::string_view key);
 int file_set(std::string_view key, std::string_view value);
