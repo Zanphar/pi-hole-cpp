@@ -46,29 +46,44 @@ std::string rooted(std::string_view path) {
 
 std::string data_dir() { return env_or("ZANHOLE_DATA_DIR", platform::data_dir()); }
 
+namespace {
+// When ZANHOLE_DATA_DIR is set it already names the full data directory (the
+// tests point it at a private root), so a default child there must not be
+// rooted a second time.
+std::string windows_data_subdir(std::string_view suffix) {
+    if (!env_or("ZANHOLE_DATA_DIR", "").empty()) return data_dir() + std::string(suffix);
+    return rooted(data_dir() + std::string(suffix));
+}
+}  // namespace
+
 std::string config_dir() {
     return env_or("ZANHOLE_CONFIG_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\etc" : "/etc/zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\etc")
+                                         : rooted("/etc/zanhole"));
 }
 
 std::string install_dir() {
     return env_or("ZANHOLE_INSTALL_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\opt" : "/opt/zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\opt")
+                                         : rooted("/opt/zanhole"));
 }
 
 std::string bin_dir() {
     return env_or("ZANHOLE_BIN_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\bin" : "/usr/local/bin"));
+                  platform::is_windows() ? windows_data_subdir("\\bin")
+                                         : rooted("/usr/local/bin"));
 }
 
 std::string repo_dir() {
     return env_or("ZANHOLE_REPO_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\.zanhole" : "/etc/.zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\.zanhole")
+                                         : rooted("/etc/.zanhole"));
 }
 
 std::string log_dir() {
     return env_or("ZANHOLE_LOG_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\logs" : "/var/log/zanhole"));
+                  platform::is_windows() ? windows_data_subdir("\\logs")
+                                         : rooted("/var/log/zanhole"));
 }
 
 // The last good copy of the package the boot check restores from. It lives
@@ -76,19 +91,20 @@ std::string log_dir() {
 // from the bin directory, where the image it wants to put back is the damaged
 // one, and a machine starting up has neither the build tree nor a network.
 std::string pkg_dir() {
-    const std::string fallback = platform::is_windows() ? rooted(data_dir() + "\\pkg")
+    const std::string fallback = platform::is_windows() ? windows_data_subdir("\\pkg")
                                                         : install_dir() + "/pkg";
     return env_or("ZANHOLE_PKG_DIR", fallback);
 }
 
 std::string run_dir() {
     return env_or("ZANHOLE_RUN_DIR",
-                  rooted(platform::is_windows() ? data_dir() + "\\run" : "/run"));
+                  platform::is_windows() ? windows_data_subdir("\\run") : rooted("/run"));
 }
 
 std::string web_root() {
     return env_or("ZANHOLE_WEB_ROOT",
-                  rooted(platform::is_windows() ? data_dir() + "\\www" : "/var/www/html"));
+                  platform::is_windows() ? windows_data_subdir("\\www")
+                                         : rooted("/var/www/html"));
 }
 
 std::string versions_file() { return config_dir() + "/versions"; }

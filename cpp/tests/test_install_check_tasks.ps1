@@ -7,8 +7,8 @@
 # missing task. The check used to report it as missing and called a healthy
 # machine one that needs repair. This test installs three real SYSTEM tasks with
 # a private suffix, runs the check elevated (they must be found) and again
-# through a limited scheduled task that runs as the logged-on user without
-# administrator rights (they must not be reported as missing). Deleting one task
+# through a scheduled task that runs as LOCAL SERVICE without administrator
+# rights (they must not be reported as missing). Deleting one task
 # afterwards proves the elevated run still reports a task that is really gone.
 # Needs an elevated shell and a logged-on user; exits 77 otherwise.
 
@@ -135,8 +135,11 @@ try {
         'the elevated check reports no task as missing'
 
     # --- Unelevated: it must stay quiet about tasks it cannot read -----------
-    # A scheduled task created with /RL LIMITED and /IT runs as the logged-on
-    # user with the filtered token, which is the account `--check` is meant for.
+    # A scheduled task running as LOCAL SERVICE has no administrator token even
+    # on a runner where the logged-on user is always elevated. Grant that account
+    # access to the private root so it can run the installed CLI and write the
+    # markers beside it.
+    & icacls.exe $root /grant "*S-1-5-19:(OI)(CI)F" /T /Q | Out-Null
     $runner = @(
         '@echo off',
         "set ZANHOLE_ROOT=$root",
@@ -154,18 +157,19 @@ try {
         # The marker is written before the check so it cannot be lost if the
         # task is removed the moment the check's exit code appears.
         "powershell -NoProfile -Command `"([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)`" > `"$childAdmin`" 2>&1",
-        "`"$CliExe`" install --check > `"$childOut`" 2>&1",
+        "`"$(Join-Path $binDir 'zanhole.exe')`" install --check > `"$childOut`" 2>&1",
         "echo %ERRORLEVEL%> `"$childCode`""
     )
     Set-Content -LiteralPath $runnerScript -Value $runner -Encoding ASCII
+    & icacls.exe $runnerScript /grant "*S-1-5-19:F" /Q | Out-Null
 
     $created = & schtasks.exe /Create /TN $runnerTask /TR "`"$runnerScript`"" /SC ONCE /ST 23:59 `
-        /RU "$env:USERDOMAIN\$env:USERNAME" /RL LIMITED /IT /F 2>&1 | Out-String
+        /RU "NT AUTHORITY\LOCAL SERVICE" /F 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) {
         Write-Host "SKIP: cannot create the limited task for the unelevated run: $($created.Trim())"
         exit 77
     }
-    Write-Stage 'running install --check as the logged-on limited user (up to a minute)'
+    Write-Stage 'running install --check as LOCAL SERVICE (up to a minute)'
     & schtasks.exe /Run /TN $runnerTask 2>&1 | Out-Null
     for ($i = 0; $i -lt 60 -and -not ((Test-Path -LiteralPath $childCode) -and
              (Test-Path -LiteralPath $childAdmin)); $i++) {

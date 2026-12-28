@@ -509,8 +509,9 @@ std::vector<std::string> previous_installation_evidence() {
         }
         if (has_command("schtasks")) {
             for (const std::string base : {"Zan-hole Gravity", "Zan-hole Update",
-                                           "Zan-hole Flush", "Pi-hole Gravity",
-                                           "Pi-hole Update", "Pi-hole Flush"}) {
+                                           "Zan-hole Flush", "Zan-hole Boot Check",
+                                           "Pi-hole Gravity", "Pi-hole Update",
+                                           "Pi-hole Flush"}) {
                 const std::string task = paths::scheduled_task(base);
                 if (run({"schtasks", "/Query", "/TN", task}).ok())
                     evidence.push_back("scheduled task " + task);

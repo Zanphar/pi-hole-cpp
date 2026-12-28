@@ -149,9 +149,36 @@ jobs:
         shell: pwsh
         run: ./cpp/tests/verify_build_artifact.ps1
 
+      - name: Install sqlite3
+        shell: pwsh
+        run: |
+          $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          if (-not $sqlite) {
+            choco install sqlite -y --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) {
+              throw "choco install sqlite failed with exit code $LASTEXITCODE"
+            }
+            $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          }
+          if (-not $sqlite) {
+            $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey' `
+              -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if ($found) {
+              $dir = Split-Path -Parent $found.FullName
+              $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              $env:PATH = "$dir;$env:PATH"
+              $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+            }
+          }
+          if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
+          & $sqlite.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'sqlite3.exe does not run' }
+
       # Unit tests first; the service test is invoked separately below so its
       # output can be captured and published.
       - name: Run C++ unit tests
+        shell: powershell
         run: ctest --test-dir cpp/build -C Release --output-on-failure -E windows_service
 
       # firewall_real runs above; a crash or force-kill could leave its
@@ -171,7 +198,7 @@ jobs:
       # would otherwise report the test as "Skipped" (exit code 77) while the
       # job still passed. The output is captured so the log survives failures.
       - name: Run elevated Windows service integration test
-        shell: pwsh
+        shell: powershell
         run: |
           $log = Join-Path $PWD 'windows-service-test.log'
           $ftl = Join-Path $PWD 'cpp/build/Release/zanhole-FTL.exe'
@@ -250,11 +277,37 @@ jobs:
         shell: pwsh
         run: ./cpp/tests/verify_build_artifact.ps1
 
+      - name: Install sqlite3
+        shell: pwsh
+        run: |
+          $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          if (-not $sqlite) {
+            choco install sqlite -y --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) {
+              throw "choco install sqlite failed with exit code $LASTEXITCODE"
+            }
+            $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          }
+          if (-not $sqlite) {
+            $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey' `
+              -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if ($found) {
+              $dir = Split-Path -Parent $found.FullName
+              $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              $env:PATH = "$dir;$env:PATH"
+              $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+            }
+          }
+          if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
+          & $sqlite.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'sqlite3.exe does not run' }
+
       # The service and installer integration tests are covered by their own
       # jobs. CTest exits 0 when SKIP_RETURN_CODE is used, so the transcript is
       # checked as well: a skipped firewall_real must fail this job, not pass it.
       - name: Run the elevated Windows ctest suite
-        shell: pwsh
+        shell: powershell
         run: |
           $log = Join-Path $PWD 'windows-ctest-elevated.log'
           $output = & ctest --test-dir cpp/build -C Release `
@@ -339,11 +392,37 @@ jobs:
         shell: pwsh
         run: ./cpp/tests/verify_build_artifact.ps1
 
+      - name: Install sqlite3
+        shell: pwsh
+        run: |
+          $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          if (-not $sqlite) {
+            choco install sqlite -y --no-progress --limit-output
+            if ($LASTEXITCODE -ne 0) {
+              throw "choco install sqlite failed with exit code $LASTEXITCODE"
+            }
+            $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+          }
+          if (-not $sqlite) {
+            $found = Get-ChildItem -Path 'C:\ProgramData\chocolatey' `
+              -Filter 'sqlite3.exe' -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if ($found) {
+              $dir = Split-Path -Parent $found.FullName
+              $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              $env:PATH = "$dir;$env:PATH"
+              $sqlite = Get-Command sqlite3.exe -ErrorAction SilentlyContinue
+            }
+          }
+          if (-not $sqlite) { throw 'sqlite3.exe is not available after installation' }
+          & $sqlite.Source --version
+          if ($LASTEXITCODE -ne 0) { throw 'sqlite3.exe does not run' }
+
       # The control panel also ships as a package of its own, so the packaging
       # script is run on every pull request and its output is exercised below.
       # It writes the main installer and the control panel package to dist/.
       - name: Package the installers
-        shell: pwsh
+        shell: powershell
         run: |
           $bin = Join-Path $PWD 'cpp/build/Release'
           $stub = Join-Path $bin 'zanhole-setup-stub.exe'
@@ -407,7 +486,7 @@ jobs:
       # does for a normal source install.  Gravity may be skipped when sqlite3
       # is unavailable; the deployment assertions do not depend on it.
       - name: Install Zan-hole
-        shell: pwsh
+        shell: powershell
         run: |
           $installer = Join-Path $PWD 'cpp/build/Release/zanhole.exe'
           if (-not (Test-Path -LiteralPath $installer)) {
@@ -446,7 +525,7 @@ jobs:
       # desktop session and is covered by the private-root test in the other
       # Windows job.
       - name: Exercise the packaged control panel installer
-        shell: pwsh
+        shell: powershell
         run: |
           $env:ZANHOLE_SETUP_QUIET = '1'
           $log = Join-Path $PWD 'control-panel-installer.log'
@@ -503,7 +582,7 @@ jobs:
           }
 
       - name: Uninstall Zan-hole
-        shell: pwsh
+        shell: powershell
         run: |
           $installer = Join-Path $PWD 'cpp/build/Release/zanhole.exe'
           & $installer uninstall --yes
