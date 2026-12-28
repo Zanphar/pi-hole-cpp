@@ -396,7 +396,7 @@ try {
         Write-Host ("Partial deploy: {0} of {1} binaries deployed." -f $deployable.Count, $plan.Count)
         exit 2
     }
-    Write-Say ("Deployed {0} binar{1}." -f $deployable.Count, $(if ($deployable.Count -eq 1) { 'y' } else { 'ies' }))
+    Write-Say ("Deployed {0} {1}." -f $deployable.Count, $(if ($deployable.Count -eq 1) { 'binary' } else { 'binaries' }))
     exit 0
 }
 catch {
