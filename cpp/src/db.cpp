@@ -6,6 +6,9 @@
 
 #include "zanhole/config.hpp"
 #include "zanhole/core.hpp"
+#include "zanhole/platform.hpp"
+
+#include <vector>
 
 namespace zanhole {
 
@@ -15,22 +18,40 @@ bool is_ftl(const std::string& binary) { return contains(binary, "zanhole-FTL");
 
 }  // namespace
 
-std::string Db::sqlite_binary() {
+std::string resolve_sqlite3(bool allow_ftl_wrapper) {
     const std::string forced = paths::env_or("ZANHOLE_SQLITE", "");
     if (!forced.empty()) return forced;
-#if defined(_WIN32)
-    // Prefer the shell installed beside the binaries. PATH can hold an
-    // unrelated or damaged sqlite3.exe that shadows it, and Windows services do
-    // not inherit the user's PATH at all.
-    const std::string installed = paths::bin_dir() + "\\sqlite3.exe";
-    if (fsx::is_file(installed)) return installed;
-    const std::string installed_ftl = paths::ftl_binary();
-    if (fsx::is_file(installed_ftl)) return installed_ftl;
-#endif
-    if (has_command("zanhole-FTL")) return std::string("zanhole-FTL");
-    if (has_command("sqlite3")) return std::string("sqlite3");
+
+    const bool windows = platform::is_windows();
+    const std::string sep = windows ? "\\" : "/";
+    std::vector<std::string> candidates{
+        paths::bin_dir() + sep + (windows ? "sqlite3.exe" : "sqlite3")};
+    if (windows) {
+        candidates.push_back(paths::data_dir() + "\\sqlite3.exe");
+        candidates.push_back(paths::install_dir() + "\\sqlite3.exe");
+    }
+    for (const std::string& candidate : candidates) {
+        if (fsx::is_file(candidate) && !iequals(candidate, platform::self_exe()))
+            return candidate;
+    }
+
+    if (allow_ftl_wrapper) {
+        if (windows) {
+            const std::string wrapper = paths::ftl_binary();
+            if (fsx::is_file(wrapper) && !iequals(wrapper, platform::self_exe()))
+                return wrapper;
+        } else if (has_command("zanhole-FTL")) {
+            return std::string("zanhole-FTL");
+        }
+    }
+
+    if (auto found = fsx::which("sqlite3")) {
+        if (!iequals(found->string(), platform::self_exe())) return found->string();
+    }
     return std::string();
 }
+
+std::string Db::sqlite_binary() { return resolve_sqlite3(true); }
 
 std::vector<std::string> Db::shell_command(const std::string& binary,
                                            const std::string& database) {

@@ -397,10 +397,27 @@ void test_ftl_sqlite_lookup_order() {
     set_env("PATH", (path_dir + path_sep + previous_path).c_str());
     check(find_sqlite3() == installed,
           "zanhole-FTL uses the sqlite3 beside the binaries before a PATH copy");
+    check(Db::sqlite_binary() == installed,
+          "Db uses the sqlite3 beside the binaries before a PATH copy");
+    check(Db::sqlite_binary() == find_sqlite3(),
+          "Db and zanhole-FTL choose the same installed shell");
 
     // The explicit override still wins over both copies.
     set_env("ZANHOLE_SQLITE", on_path.c_str());
     check(find_sqlite3() == on_path, "ZANHOLE_SQLITE still overrides the installed shell");
+    check(Db::sqlite_binary() == on_path,
+          "ZANHOLE_SQLITE also overrides the shell for Db");
+    check(Db::sqlite_binary() == find_sqlite3(),
+          "Db and zanhole-FTL choose the same override");
+
+    // With no installed copy, both fall through to PATH in the same order.
+    unset_env("ZANHOLE_SQLITE");
+    fsx::remove_file(installed);
+    set_env("PATH", path_dir.c_str());
+    check(find_sqlite3() == on_path,
+          "zanhole-FTL falls back to the sqlite3 on PATH");
+    check(Db::sqlite_binary() == on_path,
+          "Db falls back to the sqlite3 on PATH in the same order");
 
     if (previous_sqlite.empty())
         unset_env("ZANHOLE_SQLITE");
