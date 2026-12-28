@@ -630,7 +630,7 @@ bool chown_path(const fs::path& path, std::string_view user, std::string_view gr
     struct passwd* pw = ::getpwnam(std::string(user).c_str());
     struct group* gr = ::getgrnam(std::string(group).c_str());
     if (!pw || !gr) return false;
-    return ::chown(path.c_str(), pw->pw_uid, gr->gr_gid) == 0;
+    return ::lchown(path.c_str(), pw->pw_uid, gr->gr_gid) == 0;
 #endif
 }
 

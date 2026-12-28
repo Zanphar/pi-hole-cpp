@@ -407,6 +407,8 @@ int set(std::string_view key, std::string_view value) {
         if (proc.ok()) {
             // The CLI writes as root, but the service runs as zanhole. Hand
             // the file back so the unprivileged service can still save it.
+            // chown_path uses lchown, so a symlink swapped in by zanhole does
+            // not redirect root's chown to another file.
             if (!platform::is_windows() && is_root())
                 fsx::chown_path(paths::config_file(), "zanhole", "zanhole");
             return 0;

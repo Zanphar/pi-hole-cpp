@@ -128,6 +128,7 @@ std::string temp_file(std::string_view prefix, std::string_view suffix = "");
 std::string random_token(std::size_t length);
 std::uintmax_t file_size(const fs::path& path);
 bool chmod_path(const fs::path& path, unsigned mode);
+// Changes ownership of the path itself, without following a symbolic link.
 bool chown_path(const fs::path& path, std::string_view user, std::string_view group);
 // Creates a symbolic link at `link` that points to `target` (POSIX only).
 bool create_symlink(const fs::path& target, const fs::path& link);

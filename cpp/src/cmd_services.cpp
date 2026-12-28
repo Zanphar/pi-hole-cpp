@@ -12,6 +12,14 @@
 #include <filesystem>
 #include <system_error>
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <grp.h>
+#include <pwd.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 namespace zanhole {
 
 namespace {
@@ -61,9 +69,26 @@ void chmod_tree(const fs::path& root) {
 }
 
 void ensure_owned_file(const fs::path& path, unsigned mode) {
+#if defined(_WIN32)
     if (!fsx::exists(path)) fsx::write_file(path, "", mode);
     fsx::chmod_path(path, mode);
     fsx::chown_path(path, "zanhole", "zanhole");
+#else
+    // /etc/zanhole is owned by zanhole, so a symlink can be planted at this
+    // path. Open without following links and apply ownership and mode to the
+    // open regular file, so a swap cannot redirect root to another file.
+    struct passwd* pw = ::getpwnam("zanhole");
+    struct group* gr = ::getgrnam("zanhole");
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK,
+                          static_cast<mode_t>(mode));
+    if (fd < 0) return;
+    struct stat st {};
+    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
+        if (pw && gr) ::fchown(fd, pw->pw_uid, gr->gr_gid);
+        ::fchmod(fd, static_cast<mode_t>(mode));
+    }
+    ::close(fd);
+#endif
 }
 
 }  // namespace

@@ -18,6 +18,13 @@
 #include <iostream>
 #include <sstream>
 
+#if !defined(_WIN32)
+#include <grp.h>
+#include <pwd.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 using namespace zanhole;
 
 namespace {
@@ -247,6 +254,36 @@ void test_config_file() {
 #endif
     unset_env("ZANHOLE_CONFIG_DIR");
     fsx::remove_all(dir);
+}
+
+void test_chown_does_not_follow_symlink() {
+#if !defined(_WIN32)
+    if (::geteuid() != 0) return;
+    struct passwd* pw = ::getpwnam("zanhole");
+    struct group* gr = ::getgrnam("zanhole");
+    if (!pw || !gr) return;
+
+    std::filesystem::path dir = std::filesystem::temp_directory_path() /
+                                ("zanhole-chown-" + fsx::random_token(8));
+    fsx::mkdir_p(dir, 0755);
+    const std::filesystem::path target = dir / "secret";
+    const std::filesystem::path link = dir / "config-link";
+    check(fsx::write_file(target, "secret", 0600), "chown test writes a target file");
+    check(::chown(target.c_str(), pw->pw_uid, gr->gr_gid) == 0,
+          "chown test gives the target to zanhole");
+    check(fsx::create_symlink(target, link), "chown test creates a symlink");
+
+    check(fsx::chown_path(link, "root", "root"), "chown_path changes a symlink owner");
+    struct stat link_stat {};
+    struct stat target_stat {};
+    check(::lstat(link.c_str(), &link_stat) == 0 && link_stat.st_uid == 0 &&
+              link_stat.st_gid == 0,
+          "chown_path changes the symlink itself");
+    check(::stat(target.c_str(), &target_stat) == 0 && target_stat.st_uid == pw->pw_uid &&
+              target_stat.st_gid == gr->gr_gid,
+          "chown_path does not follow the symlink to its target");
+    fsx::remove_all(dir);
+#endif
 }
 
 void test_web_url() {
@@ -886,6 +923,7 @@ int main() {
     test_versions();
     test_toml_fallback();
     test_config_file();
+    test_chown_does_not_follow_symlink();
     test_web_url();
     test_gravity_tmp();
     test_null_config_paths();
