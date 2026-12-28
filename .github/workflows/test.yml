@@ -340,7 +340,7 @@ jobs:
           if ($code -ne 0) {
             throw "The Windows ctest suite failed with exit code $code"
           }
-          if ($output -match 'Skipped') {
+          if ($output -match 'firewall_real[^\r\n]*Skipped') {
             throw 'firewall_real was skipped: the runner was not elevated'
           }
 
