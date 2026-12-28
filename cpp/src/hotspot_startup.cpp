@@ -2,14 +2,16 @@
 // Copyright (C) 2026 Pi-hole, LLC
 // Licensed under the EUPL 1.2 - see LICENSE
 
-// sspi.h, reached through secext.h below, insists on being told which side it
-// is built for; it only guards declarations here.
+// sspi.h, reached through security.h below, insists on being told which side
+// it is built for; it only guards declarations here.
 #define SECURITY_WIN32
 #include "zanhole/hotspot/startup.hpp"
 
 #include "zanhole/hotspot/config.hpp"
 
-#include <secext.h>
+// security.h includes sspi.h before secext.h, which the MSVC headers require;
+// including secext.h directly leaves the SEC_ENTRY declarations undefined.
+#include <security.h>
 
 #include <cstring>
 #include <string>
