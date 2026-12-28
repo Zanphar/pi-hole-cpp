@@ -141,7 +141,13 @@ getFTLConfigValue(){
 #######################
 setFTLConfigValue(){
     local err
-    { zanhole-FTL --config "${1}" "${2}" >/dev/null; err="$?"; } || true
+    # FTL writes /etc/pihole/pihole.toml, so let the zanhole user write it
+    # instead of root creating a root-owned file in /etc/zanhole.
+    if [ "$(id -u)" -eq 0 ] && id -u zanhole >/dev/null 2>&1; then
+        { sudo -u zanhole zanhole-FTL --config "${1}" "${2}" >/dev/null; err="$?"; } || true
+    else
+        { zanhole-FTL --config "${1}" "${2}" >/dev/null; err="$?"; } || true
+    fi
 
     case $err in
     0) ;;

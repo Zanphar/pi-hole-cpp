@@ -475,12 +475,10 @@ gravity_DownloadBlocklists() {
   str="Creating new gravity databases"
   echo -ne "  ${INFO} ${str}..."
 
-  # Gravity copying SQL script
+  # Gravity copying SQL script: the template attaches the default database
+  # path, so point it at the database file in use (which may be a custom path)
   copyGravity="$(cat "${gravityDBcopy}")"
-  if [[ "${gravityDBfile}" != "${gravityDBfile_default}" ]]; then
-    # Replace default gravity script location by custom location
-    copyGravity="${copyGravity//"${gravityDBfile_default}"/"${gravityDBfile}"}"
-  fi
+  copyGravity="${copyGravity//"/etc/zanhole/gravity.db"/"${gravityDBfile}"}"
 
   output=$({ zanhole-FTL sqlite3 -ni "${gravityTEMPfile}" <<<"${copyGravity}"; } 2>&1)
   status="$?"

@@ -1713,6 +1713,7 @@ create_zanhole_user() {
     fi
 
     ensure_ftl_compat_paths
+    chown zanhole:zanhole "${ZAN_HOLE_CONFIG_DIR}"
 }
 
 # Install the logrotate script
