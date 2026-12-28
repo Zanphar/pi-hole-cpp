@@ -1284,7 +1284,7 @@ std::string get_binary_name() {
     std::string binary;
     if (machine == "aarch64") {
         print_done("Detected AArch64 (64 Bit ARM) architecture");
-        binary = "zanhole-FTL-arm64";
+        binary = "pihole-FTL-arm64";
     } else if (starts_with(machine, "arm")) {
         std::string shell = fsx::which("sh").value_or("sh").string();
         Proc readelf = run({"readelf", "-A", shell});
@@ -1303,10 +1303,10 @@ std::string get_binary_name() {
         parse_ll(digits, revision);
         if (revision == 6) {
             print_done("Detected ARMv6 architecture");
-            binary = "zanhole-FTL-armv6";
+            binary = "pihole-FTL-armv6";
         } else if (revision >= 7) {
             print_done("Detected ARMv7 (or newer) architecture (" + cpu_arch + ")");
-            binary = "zanhole-FTL-armv7";
+            binary = "pihole-FTL-armv7";
         } else {
             print_fail("This processor architecture is not supported by Zan-hole (" + cpu_arch +
                        ")");
@@ -1317,14 +1317,14 @@ std::string get_binary_name() {
         std::string arch = trim(dpkg.out);
         if (arch == "i386") {
             print_done("Detected 32bit (i686) architecture");
-            binary = "zanhole-FTL-386";
+            binary = "pihole-FTL-386";
         } else {
             print_done("Detected x86_64 architecture");
-            binary = "zanhole-FTL-amd64";
+            binary = "pihole-FTL-amd64";
         }
     } else if (machine == "riscv64") {
         print_done("Detected riscv64 architecture");
-        binary = "zanhole-FTL-riscv64";
+        binary = "pihole-FTL-riscv64";
     } else {
         if (machine != "i686") {
             print_fail("Not able to detect architecture (unknown: " + machine +
@@ -1332,7 +1332,7 @@ std::string get_binary_name() {
         } else {
             print_done("Detected 32bit (i686) architecture");
         }
-        binary = "zanhole-FTL-386";
+        binary = "pihole-FTL-386";
     }
     return binary;
 }

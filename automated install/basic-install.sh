@@ -2143,7 +2143,7 @@ get_binary_name() {
     if [[ "${machine}" == "aarch64" ]]; then
         # If AArch64 is found (e.g., BCM2711 in Raspberry Pi 4)
         printf "%b  %b Detected AArch64 (64 Bit ARM) architecture\\n" "${OVER}" "${TICK}"
-        l_binary="zanhole-FTL-arm64"
+        l_binary="pihole-FTL-arm64"
     elif [[ "${machine}" == "arm"* ]]; then
         # ARM 32 bit
         # Get supported processor from other binaries installed on the system
@@ -2158,13 +2158,13 @@ get_binary_name() {
         if [[ "${rev}" -eq 6 ]]; then
             # If ARMv6 is found (e.g., BCM2835 in Raspberry Pi 1 and Zero)
             printf "%b  %b Detected ARMv6 architecture\\n" "${OVER}" "${TICK}"
-            l_binary="zanhole-FTL-armv6"
+            l_binary="pihole-FTL-armv6"
         elif [[ "${rev}" -ge 7 ]]; then
             # If ARMv7 or higher is found (e.g., BCM2836 in Raspberry PI 2 Mod. B)
             # This path is also used for ARMv8 when the OS is in 32bit mode
             # (e.g., BCM2837 in Raspberry Pi Model 3B, or BCM2711 in Raspberry Pi 4)
             printf "%b  %b Detected ARMv7 (or newer) architecture (%s)\\n" "${OVER}" "${TICK}" "${cpu_arch}"
-            l_binary="zanhole-FTL-armv7"
+            l_binary="pihole-FTL-armv7"
         else
             # Otherwise, Zan-hole does not support this architecture
             printf "%b  %b This processor architecture is not supported by Zan-hole (%s)\\n" "${OVER}" "${CROSS}" "${cpu_arch}"
@@ -2181,15 +2181,15 @@ get_binary_name() {
         # in the past (see https://github.com/pi-hole/pi-hole/pull/2004)
         if [[ "${dpkgarch}" == "i386" ]]; then
             printf "%b  %b Detected 32bit (i686) architecture\\n" "${OVER}" "${TICK}"
-            l_binary="zanhole-FTL-386"
+            l_binary="pihole-FTL-386"
         else
             # 64bit OS
             printf "%b  %b Detected x86_64 architecture\\n" "${OVER}" "${TICK}"
-            l_binary="zanhole-FTL-amd64"
+            l_binary="pihole-FTL-amd64"
         fi
     elif [[ "${machine}" == "riscv64" ]]; then
         printf "%b  %b Detected riscv64 architecture\\n" "${OVER}" "${TICK}"
-        l_binary="zanhole-FTL-riscv64"
+        l_binary="pihole-FTL-riscv64"
     else
         # Something else - we try to use 32bit executable and warn the user
         if [[ "${machine}" != "i686" ]]; then
@@ -2199,7 +2199,7 @@ get_binary_name() {
         else
             printf "%b  %b Detected 32bit (i686) architecture\\n" "${OVER}" "${TICK}"
         fi
-        l_binary="zanhole-FTL-386"
+        l_binary="pihole-FTL-386"
     fi
 
     # Returning a string value via echo
@@ -2571,9 +2571,9 @@ main() {
 
     # Download and install FTL
     local binary
-    binary="zanhole-FTL${funcOutput##*zanhole-FTL}" #binary name will be the last line of the output of get_binary_name (it always begins with zanhole-FTL)
+    binary="pihole-FTL${funcOutput##*pihole-FTL}" #binary name will be the last line of the output of get_binary_name (it always begins with pihole-FTL)
     local theRest
-    theRest="${funcOutput%zanhole-FTL*}" # Print the rest of get_binary_name's output to display (cut out from first instance of "zanhole-FTL")
+    theRest="${funcOutput%pihole-FTL*}" # Print the rest of get_binary_name's output to display (cut out from first instance of "pihole-FTL")
     if ! FTLdetect "${binary}" "${theRest}"; then
         printf "  %b FTL Engine not installed\\n" "${CROSS}"
         exit 1

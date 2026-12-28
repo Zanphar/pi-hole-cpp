@@ -31,8 +31,8 @@ _test_ftl_arch() {
         source /opt/zanhole/basic-install.sh
         create_zanhole_user
         funcOutput=\$(get_binary_name)
-        binary=\"zanhole-FTL\${funcOutput##*zanhole-FTL}\"
-        theRest=\"\${funcOutput%zanhole-FTL*}\"
+        binary=\"pihole-FTL\${funcOutput##*pihole-FTL}\"
+        theRest=\"\${funcOutput%pihole-FTL*}\"
         FTLdetect \"\${binary}\" \"\${theRest}\"
     "
 
@@ -91,8 +91,8 @@ _test_ftl_arch() {
         source /opt/zanhole/basic-install.sh
         create_zanhole_user
         funcOutput=\$(get_binary_name)
-        binary=\"zanhole-FTL\${funcOutput##*zanhole-FTL}\"
-        theRest=\"\${funcOutput%zanhole-FTL*}\"
+        binary=\"pihole-FTL\${funcOutput##*pihole-FTL}\"
+        theRest=\"\${funcOutput%pihole-FTL*}\"
         FTLdetect \"\${binary}\" \"\${theRest}\"
     "
     run bash -c '

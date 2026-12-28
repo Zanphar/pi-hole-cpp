@@ -49,8 +49,8 @@ setup_file() {
     run bash -c "
         source /opt/zanhole/basic-install.sh
         funcOutput=\$(get_binary_name)
-        binary=\"zanhole-FTL\${funcOutput##*zanhole-FTL}\"
-        theRest=\"\${funcOutput%zanhole-FTL*}\"
+        binary=\"pihole-FTL\${funcOutput##*pihole-FTL}\"
+        theRest=\"\${funcOutput%pihole-FTL*}\"
         FTLdetect \"\${binary}\" \"\${theRest}\"
     "
     assert_success
